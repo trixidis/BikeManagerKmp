@@ -1,0 +1,158 @@
+name: Play Store
+
+# Publie un AAB signé sur la Play Console en BROUILLON (draft) :
+#  - à chaque push sur une branche « release/X.Y.Z » (ex: release/1.6.0)
+#  - à la demande (bouton « Run workflow »)
+# Rien n'est envoyé aux utilisateurs : il reste à ouvrir la Play Console,
+# vérifier la release et cliquer « Envoyer pour examen ». Voir docs/CI_PLAY_STORE.md.
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Piste Play Console'
+        type: choice
+        options: [production, beta, alpha, internal]
+        default: production
+      version_name:
+        description: 'versionName (ex: 1.6.0). Vide = déduit de la branche release/X.Y.Z'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-store-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PACKAGE_NAME: com.bikemanager.android
+  # Le versionCode publié vaut VERSION_CODE_OFFSET + numéro du run de ce workflow.
+  # Le dernier versionCode publié à la main est 9 : l'offset garantit qu'on part au-dessus.
+  # Variable de dépôt optionnelle (Settings → Variables) pour le remonter si besoin.
+  VERSION_CODE_OFFSET: ${{ vars.PLAY_VERSION_CODE_OFFSET || '10' }}
+
+jobs:
+  publish:
+    name: Build AAB & upload draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      GOOGLE_SERVICES_JSON_RELEASE: ${{ secrets.GOOGLE_SERVICES_JSON_RELEASE }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=""
+          for name in GOOGLE_SERVICES_JSON_RELEASE ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD PLAY_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants:$missing (voir docs/CI_PLAY_STORE.md)"
+            exit 1
+          fi
+
+      - name: Compute version
+        id: version
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_TRACK: ${{ inputs.track }}
+        run: |
+          version_name="$INPUT_VERSION_NAME"
+          if [ -z "$version_name" ]; then
+            case "$GITHUB_REF_NAME" in
+              release/*) version_name="${GITHUB_REF_NAME#release/}" ;;
+            esac
+          fi
+          if ! echo "$version_name" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::versionName invalide « $version_name ». Nomme la branche release/X.Y.Z (ex: release/1.6.0) ou renseigne version_name."
+            exit 1
+          fi
+          version_code=$(( VERSION_CODE_OFFSET + GITHUB_RUN_NUMBER ))
+          track="${INPUT_TRACK:-production}"
+          echo "name=$version_name" >> "$GITHUB_OUTPUT"
+          echo "code=$version_code" >> "$GITHUB_OUTPUT"
+          echo "track=$track" >> "$GITHUB_OUTPUT"
+          echo "versionName=$version_name versionCode=$version_code track=$track"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # gradle.properties, google-services.json et le keystore sont ignorés par git :
+      # on les reconstitue à partir des secrets du dépôt.
+      - name: Restore config files from secrets
+        run: |
+          cat > gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+          org.gradle.caching=true
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          kotlin.native.ignoreDisabledTargets=true
+          PROPS
+
+          mkdir -p androidApp/src/release
+          echo "$GOOGLE_SERVICES_JSON_RELEASE" | base64 --decode > androidApp/src/release/google-services.json
+
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > androidApp/ci-release.jks
+          {
+            echo "storeFile=ci-release.jks"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build release AAB
+        run: >
+          ./gradlew :androidApp:bundleRelease
+          -PciVersionCode=${{ steps.version.outputs.code }}
+          -PciVersionName=${{ steps.version.outputs.name }}
+          --stacktrace
+
+      - name: Locate outputs
+        id: files
+        run: |
+          aab="$(ls androidApp/build/outputs/bundle/release/*.aab | head -n1)"
+          echo "aab=$aab" >> "$GITHUB_OUTPUT"
+          mapping="androidApp/build/outputs/mapping/release/mapping.txt"
+          [ -f "$mapping" ] && echo "mapping=$mapping" >> "$GITHUB_OUTPUT"
+          # Notes de version optionnelles : distribution/whatsnew/whatsnew-<langue> (ex: whatsnew-fr-FR)
+          if ls distribution/whatsnew/whatsnew-* >/dev/null 2>&1; then
+            echo "whatsnew=distribution/whatsnew" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload draft to Play Console
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ env.PACKAGE_NAME }}
+          releaseFiles: ${{ steps.files.outputs.aab }}
+          releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
+          track: ${{ steps.version.outputs.track }}
+          status: draft
+          mappingFile: ${{ steps.files.outputs.mapping }}
+          whatsNewDirectory: ${{ steps.files.outputs.whatsnew }}
+
+      - name: Job summary
+        run: |
+          {
+            echo "### 🚀 ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }}) envoyé en brouillon sur la piste **${{ steps.version.outputs.track }}**"
+            echo ""
+            echo "Play Console → *Tester et publier* → piste ${{ steps.version.outputs.track }} → vérifier puis **Envoyer pour examen**."
+          } >> "$GITHUB_STEP_SUMMARY"
