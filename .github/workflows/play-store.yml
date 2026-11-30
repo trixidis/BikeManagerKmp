@@ -161,7 +161,7 @@ jobs:
           packageName: ${{ env.PACKAGE_NAME }}
           releaseFiles: ${{ steps.files.outputs.aab }}
           releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
-          track: ${{ steps.version.outputs.track }}
+          tracks: ${{ steps.version.outputs.track }}
           status: draft
           mappingFile: ${{ steps.files.outputs.mapping }}
           whatsNewDirectory: ${{ steps.files.outputs.whatsnew }}
