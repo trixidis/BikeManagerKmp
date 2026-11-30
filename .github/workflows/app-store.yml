@@ -1,0 +1,192 @@
+name: App Store
+
+# Construit l'app iOS signée et l'envoie sur App Store Connect (TestFlight) :
+#  - à chaque push sur une branche « release/X.Y.Z » ou « release/<piste>/X.Y.Z »
+#    (mêmes branches que le workflow Play Store, la piste ne change rien côté iOS)
+#  - à la demande (bouton « Run workflow »)
+# Rien n'est soumis à Apple : il reste à choisir le build dans la version App Store
+# et à cliquer « Soumettre pour vérification ». Voir docs/CI_APP_STORE.md.
+on:
+  push:
+    branches: ['release/**']
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version (ex: 1.6.0). Vide = déduite de la branche release/X.Y.Z'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.bikemanager.ios
+  TEAM_ID: VVN7ZYWL33
+  # Numéro de build = offset (variable de dépôt IOS_BUILD_NUMBER_OFFSET, 10 par défaut)
+  # + numéro du run de ce workflow.
+  # Le dernier build envoyé à la main est 8 : l'offset garantit qu'on part au-dessus.
+  VERSION_CODE_OFFSET: ${{ vars.IOS_BUILD_NUMBER_OFFSET || '10' }}
+
+jobs:
+  publish:
+    name: Archive & upload to App Store Connect
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    env:
+      IOS_GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST }}
+      IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+      IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+
+    steps:
+      - name: Check required secrets
+        run: |
+          missing=""
+          for name in IOS_GOOGLE_SERVICE_INFO_PLIST IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants:$missing (voir docs/CI_APP_STORE.md)"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute version
+        id: version
+        env:
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: .github/scripts/release-version.sh
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # gradle.properties et GoogleService-Info.plist sont ignorés par git :
+      # on les reconstitue à partir des secrets du dépôt.
+      - name: Restore config files from secrets
+        run: |
+          cat > gradle.properties <<'PROPS'
+          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+          org.gradle.caching=true
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          PROPS
+
+          mkdir -p iosApp/iosApp/Firebase/Release
+          echo "$IOS_GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > iosApp/iosApp/Firebase/Release/GoogleService-Info.plist
+
+      - name: Install signing certificate and provisioning profile
+        id: signing
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(uuidgen)"
+          echo "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/dist.p12" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          profile="$RUNNER_TEMP/profile.mobileprovision"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$profile"
+          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+          uuid="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+          name="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+          echo "profile_name=$name" >> "$GITHUB_OUTPUT"
+          echo "Profil installé : $name ($uuid)"
+
+          mkdir -p "$RUNNER_TEMP/private_keys"
+          echo "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
+      - name: Install CocoaPods dependencies
+        working-directory: iosApp
+        run: pod install
+
+      - name: Archive
+        env:
+          PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+        run: |
+          # Le projet attend le profil « Bike Manager App store connect profile » ;
+          # on force celui fourni dans les secrets, uniquement pour la cible de l'app.
+          sed -i '' "s/\"PROVISIONING_PROFILE_SPECIFIER\[sdk=iphoneos\*\]\" = \"[^\"]*\"/\"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]\" = \"$PROFILE_NAME\"/" iosApp/iosApp.xcodeproj/project.pbxproj
+          xcodebuild archive \
+            -workspace iosApp/iosApp.xcworkspace \
+            -scheme iosApp \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/BikeManager.xcarchive" \
+            MARKETING_VERSION="${{ steps.version.outputs.name }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.code }}" \
+            > "$RUNNER_TEMP/archive.log" 2>&1 || {
+              grep -E 'error:|\*\* ARCHIVE FAILED' "$RUNNER_TEMP/archive.log" | head -50
+              echo "----- fin du log -----"
+              tail -150 "$RUNNER_TEMP/archive.log"
+              exit 1
+            }
+          tail -5 "$RUNNER_TEMP/archive.log"
+
+      - name: Export & upload to App Store Connect
+        env:
+          PROFILE_NAME: ${{ steps.signing.outputs.profile_name }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict><key>$BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BikeManager.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/export.log"
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/private_keys" "$RUNNER_TEMP/profile.mobileprovision"
+
+      - name: Job summary
+        run: |
+          {
+            echo "### 🍏 ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }}) envoyé sur App Store Connect"
+            echo ""
+            echo "Après le traitement par Apple (~15 min), le build est dans TestFlight."
+            echo "App Store Connect → *Distribution* → version ${{ steps.version.outputs.name }} → choisir le build → **Soumettre pour vérification**."
+          } >> "$GITHUB_STEP_SUMMARY"

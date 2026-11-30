@@ -17,6 +17,8 @@ git push -u origin release/1.6.0
 Pour une autre piste, mets-la dans le nom : `release/internal/1.6.0`, `release/alpha/1.6.0`,
 `release/beta/1.6.0` (`release/production/1.6.0` revient à `release/1.6.0`).
 
+La même branche publie aussi l'app iOS sur App Store Connect (voir `CI_APP_STORE.md`).
+
 Un nouveau push sur la même branche (correctif) envoie un nouveau build qui **remplace le brouillon**.
 
 Manuel : *Actions → Play Store → Run workflow* permet de choisir la piste (`production`, `beta`, `alpha`,
