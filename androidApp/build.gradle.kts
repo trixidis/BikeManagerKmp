@@ -43,11 +43,14 @@ android {
         applicationId = "com.bikemanager.android"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
+        // La CI de publication Play Store fournit son propre versionCode/versionName
+        // (-PciVersionCode=42 -PciVersionName=1.6.0, voir docs/CI_PLAY_STORE.md).
+        versionCode = (project.findProperty("ciVersionCode") as String?)?.toInt() ?: 9
         // La CI peut suffixer le versionName (ex: "1.5.0-ci.42+abc1234") pour
         // identifier facilement le build installé sur le téléphone.
         val ciVersionSuffix = (project.findProperty("ciVersionSuffix") as String?).orEmpty()
-        versionName = "1.5.0$ciVersionSuffix"
+        val baseVersionName = (project.findProperty("ciVersionName") as String?) ?: "1.5.0"
+        versionName = "$baseVersionName$ciVersionSuffix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
