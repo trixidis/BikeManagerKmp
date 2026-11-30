@@ -1,7 +1,8 @@
 name: Play Store
 
 # Publie un AAB signé sur la Play Console en BROUILLON (draft) :
-#  - à chaque push sur une branche « release/X.Y.Z » (ex: release/1.6.0)
+#  - à chaque push sur une branche « release/X.Y.Z » (piste production, ex: release/1.6.0)
+#    ou « release/<piste>/X.Y.Z » (ex: release/internal/1.6.0)
 #  - à la demande (bouton « Run workflow »)
 # Rien n'est envoyé aux utilisateurs : il reste à ouvrir la Play Console,
 # vérifier la release et cliquer « Envoyer pour examen ». Voir docs/CI_PLAY_STORE.md.
@@ -65,18 +66,34 @@ jobs:
           INPUT_VERSION_NAME: ${{ inputs.version_name }}
           INPUT_TRACK: ${{ inputs.track }}
         run: |
+          # Branches acceptées : release/X.Y.Z (production) ou release/<piste>/X.Y.Z
+          # avec <piste> parmi internal, alpha, beta, production. Un « v » initial est toléré.
+          track="${INPUT_TRACK:-production}"
           version_name="$INPUT_VERSION_NAME"
-          if [ -z "$version_name" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            rest="${GITHUB_REF_NAME#release/}"
+            case "$rest" in
+              */*)
+                track="${rest%%/*}"
+                rest="${rest#*/}"
+                ;;
+            esac
+            [ -z "$version_name" ] && version_name="$rest"
+          elif [ -z "$version_name" ]; then
             case "$GITHUB_REF_NAME" in
-              release/*) version_name="${GITHUB_REF_NAME#release/}" ;;
+              release/*) version_name="${GITHUB_REF_NAME##*/}" ;;
             esac
           fi
+          version_name="${version_name#v}"
+          case "$track" in
+            internal|alpha|beta|production) ;;
+            *) echo "::error::Piste inconnue « $track » (internal, alpha, beta ou production)."; exit 1 ;;
+          esac
           if ! echo "$version_name" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::versionName invalide « $version_name ». Nomme la branche release/X.Y.Z (ex: release/1.6.0) ou renseigne version_name."
+            echo "::error::versionName invalide « $version_name ». Nomme la branche release/X.Y.Z ou release/<piste>/X.Y.Z (ex: release/internal/1.6.0)."
             exit 1
           fi
           version_code=$(( VERSION_CODE_OFFSET + GITHUB_RUN_NUMBER ))
-          track="${INPUT_TRACK:-production}"
           echo "name=$version_name" >> "$GITHUB_OUTPUT"
           echo "code=$version_code" >> "$GITHUB_OUTPUT"
           echo "track=$track" >> "$GITHUB_OUTPUT"
