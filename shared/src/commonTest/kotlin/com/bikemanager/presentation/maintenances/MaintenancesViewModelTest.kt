@@ -14,6 +14,7 @@ import com.bikemanager.domain.usecase.maintenance.MarkMaintenanceDoneUseCase
 import com.bikemanager.domain.usecase.notification.CancelMaintenanceReminderUseCase
 import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
 import com.bikemanager.fake.FakeBikeRepository
+import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeMaintenanceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -41,6 +43,7 @@ class MaintenancesViewModelTest {
     private lateinit var cancelReminderUseCase: CancelMaintenanceReminderUseCase
     private val testDispatcher = StandardTestDispatcher()
     private val bikeId = "bike1"
+    private val invoiceRepository = FakeInvoiceRepository()
 
     @BeforeTest
     fun setup() {
@@ -72,7 +75,8 @@ class MaintenancesViewModelTest {
             bikeRepository = bikeRepository,
             scheduleReminderUseCase = scheduleReminderUseCase,
             cancelReminderUseCase = cancelReminderUseCase,
-            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter)
+            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter),
+            invoiceRepository = invoiceRepository
         )
     }
 
@@ -400,6 +404,19 @@ class MaintenancesViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `confirmed deletion deletes the stored invoice`() = runTest {
+        val maintenance = Maintenance(id = "m1", name = "Vidange", value = 1000f, date = 1L, isDone = true, bikeId = bikeId)
+        invoiceRepository.invoices["m1"] = listOf(byteArrayOf(1))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onDeletionConfirmed(maintenance)
+        advanceUntilIdle()
+
+        assertFalse(invoiceRepository.invoices.containsKey("m1"))
+    }
 }
 
 private object NoOpExporter : MaintenanceHistoryExporter {
@@ -408,4 +425,5 @@ private object NoOpExporter : MaintenanceHistoryExporter {
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
     ): Result<Unit> = Result.Success(Unit)
+
 }

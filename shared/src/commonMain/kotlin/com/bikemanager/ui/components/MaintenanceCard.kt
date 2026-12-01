@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
@@ -35,12 +36,12 @@ import org.jetbrains.compose.resources.stringResource
  * - Done variant: blue background, shows value + date
  * - Todo variant: teal background, shows hint + check indicator
  * - Border radius: 16dp
- * - Click on todo: mark as done
+ * - Click on todo: mark as done; click on done: open the detail (invoice)
  * - Swipe left past ~half the width to delete (undo via snackbar), see [SwipeToDeleteBox]
  *
  * @param maintenance The maintenance data
  * @param countingMethod Counting method (KM or HOURS)
- * @param onMarkDoneClick Callback when todo item is clicked
+ * @param onClick Callback when the card is clicked (todo: mark as done, done: open detail)
  * @param onDeleteSwipe Callback when item is swiped to delete
  * @param modifier Modifier to be applied
  */
@@ -48,7 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 fun MaintenanceCard(
     maintenance: Maintenance,
     countingMethod: CountingMethod,
-    onMarkDoneClick: () -> Unit,
+    onClick: () -> Unit,
     onDeleteSwipe: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -69,11 +70,7 @@ fun MaintenanceCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Dimens.Space2xl)
-                    .then(
-                        if (!isDone) {
-                            Modifier.clickable { onMarkDoneClick() }
-                        } else Modifier
-                    ),
+                    .clickable { onClick() },
                 shape = RoundedCornerShape(Dimens.RadiusLg),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surface
@@ -184,8 +181,16 @@ fun MaintenanceCard(
                         }
                     }
 
-                    // Check indicator for todo
-                    if (!isDone) {
+                    if (isDone) {
+                        // Done items open the maintenance detail (invoice)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        // Check indicator for todo
                         Box(
                             modifier = Modifier
                                 .size(Dimens.MaintenanceCheckSize)
@@ -212,7 +217,7 @@ fun MaintenanceCard(
 /**
  * Format maintenance value with unit
  */
-private fun formatMaintenanceValue(value: Float, method: CountingMethod): String {
+internal fun formatMaintenanceValue(value: Float, method: CountingMethod): String {
     val unit = if (method == CountingMethod.KM) "km" else "h"
     return if (value % 1.0f == 0.0f) {
         "${formatNumber(value.toInt())} $unit"
@@ -224,7 +229,7 @@ private fun formatMaintenanceValue(value: Float, method: CountingMethod): String
 /**
  * Format timestamp to dd/MM/yyyy
  */
-private fun formatDate(timestamp: Long): String {
+internal fun formatDate(timestamp: Long): String {
     val instant = Instant.fromEpochMilliseconds(timestamp)
     val date = instant.toLocalDateTime(TimeZone.currentSystemDefault())
     return "${date.dayOfMonth.toString().padStart(2, '0')}/${

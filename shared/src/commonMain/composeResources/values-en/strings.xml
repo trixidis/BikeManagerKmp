@@ -13,4 +13,23 @@
     <!-- Success messages -->
     <string name="bike_added">Bike added</string>
     <string name="bike_deleted">Bike deleted</string>
+    <!-- Invoice (maintenance detail) -->
+    <string name="invoice">Invoice</string>
+    <string name="invoice_none">No invoice attached</string>
+    <string name="invoice_none_hint">Scan the workshop invoice to find it later.</string>
+    <string name="invoice_scan">Scan</string>
+    <string name="invoice_import">Import</string>
+    <string name="invoice_replace">Replace</string>
+    <string name="invoice_replace_scan">Scan a new invoice</string>
+    <string name="invoice_replace_import">Import from gallery</string>
+    <string name="invoice_delete">Delete invoice</string>
+    <string name="invoice_delete_message">The invoice will be permanently deleted from this phone.</string>
+    <string name="invoice_share">Share</string>
+    <string name="invoice_pages">%1$d pages</string>
+    <string name="invoice_page_position">%1$d / %2$d</string>
+    <string name="invoice_saved">Invoice added</string>
+    <string name="invoice_deleted">Invoice deleted</string>
+    <string name="invoice_local_only">Stored on this phone only</string>
+    <string name="maintenance_value">Reading</string>
+    <string name="maintenance_date">Date</string>
 </resources>

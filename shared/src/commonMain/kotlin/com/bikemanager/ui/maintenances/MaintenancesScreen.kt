@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import com.bikemanager.ui.navigation.LocalNavController
+import com.bikemanager.ui.navigation.Route
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.presentation.maintenances.MaintenanceEvent
@@ -165,6 +166,10 @@ fun MaintenancesScreenContent(
                         // Long: leave enough time to undo an accidental deletion
                         duration = SnackbarDuration.Long
                     )
+                    if (result == SnackbarResult.Dismissed) {
+                        // Deletion confirmed (no undo): drop the invoice stored on the device
+                        viewModel.onDeletionConfirmed(event.maintenance)
+                    }
                     if (result == SnackbarResult.ActionPerformed) {
                         // Process undo in a new coroutine to avoid blocking the event collection
                         scope.launch {
@@ -320,9 +325,20 @@ fun MaintenancesScreenContent(
                                     MaintenanceCard(
                                         maintenance = maintenance,
                                         countingMethod = activeCountingMethod,
-                                        onMarkDoneClick = {
+                                        onClick = {
                                             if (page == 1) {
                                                 markDoneMaintenance = maintenance
+                                            } else {
+                                                navController.navigate(
+                                                    Route.MaintenanceDetail(
+                                                        maintenanceId = maintenance.id,
+                                                        bikeName = bikeName,
+                                                        maintenanceName = maintenance.name,
+                                                        value = maintenance.value,
+                                                        date = maintenance.date,
+                                                        countingMethodString = activeCountingMethod.name
+                                                    )
+                                                )
                                             }
                                         },
                                         onDeleteSwipe = {

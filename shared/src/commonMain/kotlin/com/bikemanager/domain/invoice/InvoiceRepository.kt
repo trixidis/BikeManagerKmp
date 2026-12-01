@@ -1,0 +1,26 @@
+package com.bikemanager.domain.invoice
+
+import com.bikemanager.domain.common.Result
+
+/**
+ * Stores the scanned invoice attached to a maintenance.
+ *
+ * Invoices are kept on the device only (not synced with Firebase): one invoice per maintenance,
+ * made of one or more JPEG pages, keyed by the maintenance id.
+ */
+interface InvoiceRepository {
+    /** Returns the JPEG pages of the invoice, or an empty list when the maintenance has none. */
+    suspend fun getInvoicePages(maintenanceId: String): Result<List<ByteArray>>
+
+    /** Replaces the invoice of the maintenance with [pages] (JPEG bytes, in reading order). */
+    suspend fun saveInvoice(maintenanceId: String, pages: List<ByteArray>): Result<Unit>
+
+    /** Deletes the invoice of the maintenance. Succeeds when there is none. */
+    suspend fun deleteInvoice(maintenanceId: String): Result<Unit>
+
+    /** Opens the native share sheet with the invoice pages. */
+    suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit>
+}
+
+/** Keeps only characters that are safe in a directory name (Firebase keys use [A-Za-z0-9_-]). */
+internal fun String.toInvoiceDirName(): String = replace(Regex("[^A-Za-z0-9_-]"), "_")
