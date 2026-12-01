@@ -24,6 +24,7 @@ import com.bikemanager.domain.usecase.notification.CancelMaintenanceReminderUseC
 import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
 import com.bikemanager.presentation.auth.AuthViewModelMvi
 import com.bikemanager.presentation.bikes.BikesViewModelMvi
+import com.bikemanager.presentation.maintenancedetail.MaintenanceDetailViewModel
 import com.bikemanager.presentation.maintenances.MaintenancesViewModelMvi
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -78,7 +79,14 @@ val sharedModule: Module = module {
             bikeRepository = get(),
             scheduleReminderUseCase = get(),
             cancelReminderUseCase = get(),
-            exportMaintenanceHistoryUseCase = get()
+            exportMaintenanceHistoryUseCase = get(),
+            invoiceRepository = get()
+        )
+    }
+    factory { (maintenanceId: String) ->
+        MaintenanceDetailViewModel(
+            maintenanceId = maintenanceId,
+            invoiceRepository = get()
         )
     }
 }

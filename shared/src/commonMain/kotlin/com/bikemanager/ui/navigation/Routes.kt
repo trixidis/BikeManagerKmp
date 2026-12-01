@@ -38,4 +38,20 @@ sealed interface Route {
             return CountingMethod.valueOf(countingMethodString)
         }
     }
+
+    /**
+     * Detail of a done maintenance, with its scanned invoice.
+     * The maintenance fields are passed along to avoid reloading it from Firebase.
+     */
+    @Serializable
+    data class MaintenanceDetail(
+        val maintenanceId: String,
+        val bikeName: String,
+        val maintenanceName: String,
+        val value: Float,
+        val date: Long,
+        val countingMethodString: String
+    ) : Route {
+        fun getCountingMethod(): CountingMethod = CountingMethod.valueOf(countingMethodString)
+    }
 }

@@ -90,4 +90,23 @@
     <string name="error_validation">Saisie invalide. Veuillez vérifier vos données.</string>
     <string name="error_unknown">Une erreur inattendue est survenue.</string>
     <string name="error_retry">Réessayer</string>
+    <!-- Invoice (maintenance detail) -->
+    <string name="invoice">Facture</string>
+    <string name="invoice_none">Aucune facture jointe</string>
+    <string name="invoice_none_hint">Scannez la facture de l'atelier pour la retrouver plus tard.</string>
+    <string name="invoice_scan">Scanner</string>
+    <string name="invoice_import">Importer</string>
+    <string name="invoice_replace">Remplacer</string>
+    <string name="invoice_replace_scan">Scanner une nouvelle facture</string>
+    <string name="invoice_replace_import">Importer depuis la galerie</string>
+    <string name="invoice_delete">Supprimer la facture</string>
+    <string name="invoice_delete_message">La facture sera définitivement supprimée de ce téléphone.</string>
+    <string name="invoice_share">Partager</string>
+    <string name="invoice_pages">%1$d pages</string>
+    <string name="invoice_page_position">%1$d / %2$d</string>
+    <string name="invoice_saved">Facture ajoutée</string>
+    <string name="invoice_deleted">Facture supprimée</string>
+    <string name="invoice_local_only">Stockée uniquement sur ce téléphone</string>
+    <string name="maintenance_value">Relevé</string>
+    <string name="maintenance_date">Date</string>
 </resources>

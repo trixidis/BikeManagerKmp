@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
+import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.domain.repository.BikeRepository
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
  * @param scheduleReminderUseCase Use case to schedule maintenance reminders
  * @param cancelReminderUseCase Use case to cancel maintenance reminders
  * @param exportMaintenanceHistoryUseCase Use case to export done maintenances to a shareable PDF
+ * @param invoiceRepository Local invoice storage, cleaned up when a deletion is confirmed
  */
 class MaintenancesViewModelMvi(
     private val bikeId: String,
@@ -51,7 +53,8 @@ class MaintenancesViewModelMvi(
     private val bikeRepository: BikeRepository,
     private val scheduleReminderUseCase: ScheduleMaintenanceReminderUseCase,
     private val cancelReminderUseCase: CancelMaintenanceReminderUseCase,
-    private val exportMaintenanceHistoryUseCase: ExportMaintenanceHistoryUseCase
+    private val exportMaintenanceHistoryUseCase: ExportMaintenanceHistoryUseCase,
+    private val invoiceRepository: InvoiceRepository
 ) : MviViewModel<MaintenancesUiState, MaintenanceEvent>(
     initialState = MaintenancesUiState.Loading
 ) {
@@ -274,6 +277,20 @@ class MaintenancesViewModelMvi(
         execute {
             // Pass maintenance with original ID - repository will use it instead of generating new one
             addMaintenanceUseCase(maintenance)
+        }
+    }
+
+    /**
+     * Called once the undo snackbar is gone without undo: the deletion is final,
+     * so the invoice stored on the device for this maintenance is deleted too.
+     */
+    fun onDeletionConfirmed(maintenance: Maintenance) {
+        if (deletedMaintenance?.id == maintenance.id) deletedMaintenance = null
+        viewModelScope.launch {
+            invoiceRepository.deleteInvoice(maintenance.id).fold(
+                onSuccess = {},
+                onFailure = { error -> Napier.w { "Échec de suppression de la facture : ${error.message}" } }
+            )
         }
     }
 

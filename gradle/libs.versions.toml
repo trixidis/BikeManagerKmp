@@ -23,6 +23,7 @@ kotlinTest = "2.3.0"
 turbine = "1.2.1"
 kover = "0.9.4"
 roborazzi = "1.79.0"
+mlkitDocumentScanner = "16.0.0"
 robolectric = "4.18.1"
 # KMP Firebase & Auth
 gitliveFirebase = "2.4.0"
@@ -82,6 +83,9 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-navigation = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "composeNavigation" }
+
+# ML Kit document scanner (Android invoice scanning)
+mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkitDocumentScanner" }
 
 # Coil
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
