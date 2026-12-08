@@ -118,7 +118,11 @@ kotlin {
 
 android {
     namespace = "com.bikemanager.shared"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 0
+        }
+    }
     defaultConfig {
         minSdk = 24
     }
