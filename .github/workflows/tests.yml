@@ -32,6 +32,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # L'image du runner ne fournit pas encore la plateforme API 37 (compileSdk)
+      - name: Install Android SDK platform 37
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+
       # gradle.properties est ignoré par git : on en génère un pour la CI
       - name: Create gradle.properties
         run: |

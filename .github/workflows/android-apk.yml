@@ -64,6 +64,11 @@ jobs:
         if: steps.secrets.outputs.ok == 'true'
         uses: gradle/actions/setup-gradle@v4
 
+      # L'image du runner ne fournit pas encore la plateforme API 37 (compileSdk)
+      - name: Install Android SDK platform 37
+        if: steps.secrets.outputs.ok == 'true'
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+
       # gradle.properties, google-services.json et le keystore sont ignorés par git :
       # on les reconstitue à partir des secrets du dépôt.
       - name: Restore config files from secrets
