@@ -1,7 +1,10 @@
 name: Tests
 
 on:
+  # Uniquement à l'ouverture de la PR, pas à chaque push dessus.
+  # Pour relancer après un push : bouton « Run workflow » sur la branche.
   pull_request:
+    types: [opened, reopened]
   workflow_dispatch:
 
 permissions:
@@ -31,6 +34,10 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      # L'image du runner ne fournit pas encore la plateforme API 37 (compileSdk)
+      - name: Install Android SDK platform 37
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
 
       # gradle.properties est ignoré par git : on en génère un pour la CI
       - name: Create gradle.properties
