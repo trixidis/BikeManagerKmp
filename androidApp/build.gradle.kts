@@ -37,12 +37,12 @@ fun getWebClientId(buildType: String): String {
 
 android {
     namespace = "com.bikemanager.android"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.bikemanager.android"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 9
         // La CI peut suffixer le versionName (ex: "1.5.0-ci.42+abc1234") pour
         // identifier facilement le build installé sur le téléphone.
