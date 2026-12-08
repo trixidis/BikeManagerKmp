@@ -27,7 +27,7 @@ BikeManager helps motorcycle enthusiasts track their bikes' maintenance needs an
 ### Android
 - **Jetpack Compose**: Native Android UI with Material 3 design
 - **Navigation Compose 2.9.1**: Type-safe navigation
-- **Android Gradle Plugin 8.9.1**: Latest build tools
+- **Android Gradle Plugin 8.13.2**: Latest build tools
 - **Min SDK 24** | **Target SDK 37** | **Compile SDK 37**
 
 ### iOS
