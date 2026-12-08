@@ -3,13 +3,14 @@ name: Android APK
 # Construit un APK release signé et l'envoie sur Firebase App Distribution
 # (privé : seuls les testeurs invités peuvent l'installer) :
 #  - à chaque push sur main (= chaque PR mergée)
-#  - sur chaque PR, pour tester avant de merger
+#  - à l'ouverture d'une PR (pas à chaque push dessus), pour tester avant de merger
 #  - à la demande (bouton « Run workflow »)
 # Aucun APK n'est publié sur GitHub (dépôt public).
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, reopened]
   workflow_dispatch:
 
 permissions:

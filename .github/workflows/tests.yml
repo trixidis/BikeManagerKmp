@@ -1,7 +1,10 @@
 name: Tests
 
 on:
+  # Uniquement à l'ouverture de la PR, pas à chaque push dessus.
+  # Pour relancer après un push : bouton « Run workflow » sur la branche.
   pull_request:
+    types: [opened, reopened]
   workflow_dispatch:
 
 permissions:
