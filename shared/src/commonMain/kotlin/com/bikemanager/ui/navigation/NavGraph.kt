@@ -65,6 +65,18 @@ fun BikeManagerNavGraph(
                     initialTab = route.initialTab
                 )
             }
+
+            composable<Route.MaintenanceDetail> { backStackEntry ->
+                val route = backStackEntry.toRoute<Route.MaintenanceDetail>()
+                com.bikemanager.ui.maintenancedetail.MaintenanceDetailScreenContent(
+                    maintenanceId = route.maintenanceId,
+                    bikeName = route.bikeName,
+                    maintenanceName = route.maintenanceName,
+                    value = route.value,
+                    date = route.date,
+                    countingMethod = route.getCountingMethod()
+                )
+            }
         }
     }
 }

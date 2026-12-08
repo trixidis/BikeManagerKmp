@@ -86,6 +86,9 @@ kotlin {
                 implementation(libs.compose.ui.tooling.preview)
                 // WorkManager for notifications
                 implementation("androidx.work:work-runtime-ktx:2.9.0")
+                // Invoice scanning: ML Kit document scanner + activity result launchers
+                implementation(libs.mlkit.document.scanner)
+                implementation(libs.androidx.activity.compose)
             }
         }
         val androidUnitTest by getting {

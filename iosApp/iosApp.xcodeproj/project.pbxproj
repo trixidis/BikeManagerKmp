@@ -420,6 +420,10 @@
 					"$(inherited)",
 					"-framework",
 					shared,
+					"-framework",
+					VisionKit,
+					"-framework",
+					PhotosUI,
 					"-lsqlite3",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.bikemanager.ios;
@@ -460,6 +464,10 @@
 					"$(inherited)",
 					"-framework",
 					shared,
+					"-framework",
+					VisionKit,
+					"-framework",
+					PhotosUI,
 					"-lsqlite3",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.bikemanager.ios;
