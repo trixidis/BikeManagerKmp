@@ -4,14 +4,20 @@ name: Android APK
 # (privé : seuls les testeurs invités peuvent l'installer) :
 #  - à chaque push sur main (= chaque PR mergée)
 #  - à l'ouverture d'une PR (pas à chaque push dessus), pour tester avant de merger
-#  - à la demande (bouton « Run workflow »)
+#  - à la demande (bouton « Run workflow », avec des notes de version facultatives)
 # Aucun APK n'est publié sur GitHub (dépôt public).
+# Les versions officielles (Play Store) passent par release.yml, pas par ce workflow.
 on:
   push:
     branches: [main]
   pull_request:
     types: [opened, reopened]
   workflow_dispatch:
+    inputs:
+      notes:
+        description: Notes de version affichées dans App Tester (facultatif)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -25,6 +31,11 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Le merge de la PR de release est déjà construit et distribué par release.yml
+    if: >-
+      github.event_name != 'push' ||
+      !(contains(github.event.head_commit.message, 'release-please--branches--')
+        || startsWith(github.event.head_commit.message, 'chore(main): release'))
 
     env:
       GOOGLE_SERVICES_JSON_RELEASE: ${{ secrets.GOOGLE_SERVICES_JSON_RELEASE }}
@@ -54,46 +65,9 @@ jobs:
         if: steps.secrets.outputs.ok == 'true'
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Prepare Android build
         if: steps.secrets.outputs.ok == 'true'
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        if: steps.secrets.outputs.ok == 'true'
-        uses: gradle/actions/setup-gradle@v4
-
-      # L'image du runner ne fournit pas encore la plateforme API 37 (compileSdk)
-      - name: Install Android SDK platform 37
-        if: steps.secrets.outputs.ok == 'true'
-        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
-
-      # gradle.properties, google-services.json et le keystore sont ignorés par git :
-      # on les reconstitue à partir des secrets du dépôt.
-      - name: Restore config files from secrets
-        if: steps.secrets.outputs.ok == 'true'
-        run: |
-          cat > gradle.properties <<'PROPS'
-          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
-          org.gradle.caching=true
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          kotlin.code.style=official
-          kotlin.native.ignoreDisabledTargets=true
-          PROPS
-
-          mkdir -p androidApp/src/release
-          echo "$GOOGLE_SERVICES_JSON_RELEASE" | base64 --decode > androidApp/src/release/google-services.json
-
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > androidApp/ci-release.jks
-          {
-            echo "storeFile=ci-release.jks"
-            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
-            echo "keyAlias=$ANDROID_KEY_ALIAS"
-            echo "keyPassword=$ANDROID_KEY_PASSWORD"
-          } > keystore.properties
+        uses: ./.github/actions/android-setup
 
       - name: Compute version
         if: steps.secrets.outputs.ok == 'true'
@@ -129,8 +103,11 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          MANUAL_NOTES: ${{ inputs.notes }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
+          if [ -n "$MANUAL_NOTES" ]; then
+            notes="$MANUAL_NOTES"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
             notes="PR #${{ github.event.pull_request.number }} : $PR_TITLE"
           elif [ -n "$COMMIT_MSG" ]; then
             notes="main : $COMMIT_MSG"

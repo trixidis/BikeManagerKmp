@@ -8,10 +8,13 @@ Aucun APK n'est publié sur GitHub (le dépôt est public).
 |---|---|
 | PR mergée (push sur `main`) | `main : <message du commit>` |
 | PR ouverte / mise à jour | `PR #12 : <titre de la PR>` (pour tester **avant** de merger) |
-| Manuel (*Actions* → *Android APK* → *Run workflow*) | `Build manuel (<branche>)` |
+| Manuel (*Actions* → *Android APK* → *Run workflow*) | Le texte saisi dans le champ *Notes de version*, sinon `Build manuel (<branche>)` |
+| Merge de la PR de release | Aucun build ici : c'est `release.yml` qui s'en charge |
 
 Le `versionName` est suffixé (`1.5.0-ci.42+abc1234` pour `main`, `1.5.0-pr12.43+abc1234` pour une PR)
-pour savoir quel build est installé. Le `versionCode` n'est pas modifié : chaque build s'installe par-dessus le précédent.
+pour savoir quel build est installé. Le `versionCode` (calculé depuis `version.txt`) est le même pour tous les builds d'une version : chaque build s'installe par-dessus le précédent.
+
+> Les **versions officielles** (changelog, Play Store, validation avant production) passent par un autre workflow : voir [RELEASE.md](RELEASE.md).
 
 ## 1. Mettre en place Firebase App Distribution (une seule fois)
 

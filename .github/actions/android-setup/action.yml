@@ -1,0 +1,48 @@
+name: Préparer le build Android
+description: >
+  Installe JDK/Gradle/SDK et reconstitue gradle.properties, google-services.json
+  et le keystore à partir des secrets. Les secrets doivent être exposés en variables
+  d'environnement par le job appelant (GOOGLE_SERVICES_JSON_RELEASE, ANDROID_KEYSTORE_*,
+  ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD).
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    # L'image du runner ne fournit pas encore la plateforme API 37 (compileSdk)
+    - name: Install Android SDK platform 37
+      shell: bash
+      run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+
+    # gradle.properties, google-services.json et le keystore sont ignorés par git :
+    # on les reconstitue à partir des secrets du dépôt.
+    - name: Restore config files from secrets
+      shell: bash
+      run: |
+        cat > gradle.properties <<'PROPS'
+        org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8
+        org.gradle.caching=true
+        android.useAndroidX=true
+        android.nonTransitiveRClass=true
+        kotlin.code.style=official
+        kotlin.native.ignoreDisabledTargets=true
+        PROPS
+
+        mkdir -p androidApp/src/release
+        echo "$GOOGLE_SERVICES_JSON_RELEASE" | base64 --decode > androidApp/src/release/google-services.json
+
+        echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > androidApp/ci-release.jks
+        {
+          echo "storeFile=ci-release.jks"
+          echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+          echo "keyAlias=$ANDROID_KEY_ALIAS"
+          echo "keyPassword=$ANDROID_KEY_PASSWORD"
+        } > keystore.properties
