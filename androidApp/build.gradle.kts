@@ -47,11 +47,17 @@ android {
         applicationId = "com.bikemanager.android"
         minSdk = 24
         targetSdk = 37
-        versionCode = 9
+        // La version vient de version.txt, mis à jour par release-please (voir docs/RELEASE.md).
+        // versionCode = MAJEUR * 10000 + MINEUR * 100 + PATCH (1.5.0 -> 10500) : il augmente
+        // automatiquement à chaque version, sans rien modifier à la main.
+        val appVersion = rootProject.file("version.txt").readText().trim()
+        val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
+        require(minor < 100 && patch < 100) { "version.txt : mineur et patch doivent rester < 100 ($appVersion)" }
+        versionCode = major * 10000 + minor * 100 + patch
         // La CI peut suffixer le versionName (ex: "1.5.0-ci.42+abc1234") pour
         // identifier facilement le build installé sur le téléphone.
         val ciVersionSuffix = (project.findProperty("ciVersionSuffix") as String?).orEmpty()
-        versionName = "1.5.0$ciVersionSuffix"
+        versionName = "$appVersion$ciVersionSuffix"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

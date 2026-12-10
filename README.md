@@ -91,6 +91,11 @@ BikeManager/
 └── iosApp/              # iOS-specific code (SwiftUI)
 ```
 
+## Releases
+
+Versions are published from the GitHub UI: merge the auto-generated release PR, then approve the production deployment.
+See [docs/RELEASE.md](docs/RELEASE.md) (official releases) and [docs/CI_APK.md](docs/CI_APK.md) (test builds).
+
 ## License
 
 Copyright (c) 2026 BikeManager
