@@ -22,10 +22,20 @@ qui tourne avec `./gradlew :shared:testDebugUnitTest`, donc en CI à chaque PR.
 2. **Domain pur** : aucun import `android.*`, `androidx.*`, `platform.*` (iOS), `java.*`,
    Firebase, SQLDelight, Compose ou Koin dans `com.bikemanager.domain`, **quel que soit le
    source set** (`commonMain`, `androidMain`, `iosMain`).
-3. **Les `*Impl` vivent dans `data`.**
-4. **Les `*UseCase` vivent dans `domain.usecase`.**
+3. **Firebase reste dans `data`** (et `di`) : aucun `dev.gitlive.firebase` ni `com.google.firebase`
+   ailleurs, `util` et `ui` compris.
+4. **La UI n'utilise du domain que `domain.model`** : pas de use case, repository ou port
+   injecté dans un Composable ; elle passe par son ViewModel.
+5. **Un ViewModel n'utilise du domain que `domain.usecase`, `domain.model` et `domain.common`** :
+   pas de repository ni de port (`InvoiceRepository`, `NotificationScheduler`…).
+6. **`util` ne dépend d'aucune couche.**
+7. **Pas de ViewModel en `single` Koin** : il survivrait à l'écran et à la déconnexion.
+8. **Les `*Impl` vivent dans `data`.**
+9. **Les `*UseCase` vivent dans `domain.usecase`.**
 
 Konsist lit les sources : les fichiers `iosMain` sont vérifiés même si le test tourne sur la JVM.
+Les règles 1 à 6 cherchent les références dans **le code**, commentaires exclus, pas seulement
+dans les imports : un nom complet (`com.bikemanager.ui.Foo()`) sans import est détecté.
 
 ## Ajouter une fonctionnalité plateforme (notification, fichier, capteur…)
 
