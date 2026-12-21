@@ -1,5 +1,6 @@
 package com.bikemanager.ui.maintenancedetail
 
+import com.bikemanager.util.topViewController
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -16,14 +17,10 @@ import platform.PhotosUI.PHPickerFilter
 import platform.PhotosUI.PHPickerResult
 import platform.PhotosUI.PHPickerViewController
 import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
-import platform.UIKit.UIApplication
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
 import platform.UIKit.UIImageJPEGRepresentation
-import platform.UIKit.UIViewController
-import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
 import platform.VisionKit.VNDocumentCameraScan
 import platform.VisionKit.VNDocumentCameraViewController
 import platform.VisionKit.VNDocumentCameraViewControllerDelegateProtocol
@@ -160,13 +157,4 @@ private fun UIImage.toNormalizedJpeg(): ByteArray? {
         this@toNormalizedJpeg.drawInRect(CGRectMake(0.0, 0.0, targetWidth, targetHeight))
     }
     return UIImageJPEGRepresentation(image, 0.85)?.toByteArray()
-}
-
-/** The view controller currently on screen, to present system UI from Compose. */
-internal fun topViewController(): UIViewController? {
-    val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene
-    val window = scene?.windows?.firstOrNull { it is UIWindow } as? UIWindow
-    var top = window?.rootViewController
-    while (top?.presentedViewController != null) top = top.presentedViewController
-    return top
 }

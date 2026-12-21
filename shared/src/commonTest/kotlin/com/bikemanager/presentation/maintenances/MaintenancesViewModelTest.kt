@@ -17,6 +17,7 @@ import com.bikemanager.fake.FakeBikeRepository
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeMaintenanceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
+import com.bikemanager.domain.notification.ReminderSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -56,7 +57,7 @@ class MaintenancesViewModelTest {
         addMaintenanceUseCase = AddMaintenanceUseCase(maintenanceRepository)
         markMaintenanceDoneUseCase = MarkMaintenanceDoneUseCase(maintenanceRepository)
         deleteMaintenanceUseCase = DeleteMaintenanceUseCase(maintenanceRepository)
-        scheduleReminderUseCase = ScheduleMaintenanceReminderUseCase(FakeNotificationScheduler())
+        scheduleReminderUseCase = ScheduleMaintenanceReminderUseCase(FakeNotificationScheduler(), ReminderSettings.Production)
         cancelReminderUseCase = CancelMaintenanceReminderUseCase(FakeNotificationScheduler())
     }
 
