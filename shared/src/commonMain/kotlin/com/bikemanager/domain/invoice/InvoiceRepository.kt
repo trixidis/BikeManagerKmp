@@ -1,6 +1,7 @@
 package com.bikemanager.domain.invoice
 
 import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.model.ShareableFiles
 
 /**
  * Stores the scanned invoice attached to a maintenance.
@@ -21,8 +22,11 @@ interface InvoiceRepository {
     /** Deletes every invoice stored on the device (e.g. when the account is deleted). */
     suspend fun deleteAllInvoices(): Result<Unit>
 
-    /** Opens the native share sheet with the invoice pages. */
-    suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit>
+    /**
+     * Copies the invoice pages to files named after [title], for the UI to share (`image/jpeg`).
+     * Fails when the maintenance has no invoice.
+     */
+    suspend fun prepareInvoiceForSharing(maintenanceId: String, title: String): Result<ShareableFiles>
 }
 
 /** Keeps only characters that are safe in a directory name (Firebase keys use [A-Za-z0-9_-]). */

@@ -1,5 +1,8 @@
 package com.bikemanager.ui.maintenancedetail
 
+import io.github.aakira.napier.Napier
+import com.bikemanager.presentation.error.UiError
+import com.bikemanager.ui.share.rememberShareSheet
 import com.bikemanager.ui.error.loadText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -122,14 +125,18 @@ fun MaintenanceDetailScreenContent(
 
     val savedText = stringResource(Res.string.invoice_saved)
     val deletedText = stringResource(Res.string.invoice_deleted)
+    val shareSheet = rememberShareSheet()
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             val message = when (event) {
                 MaintenanceDetailEvent.InvoiceSaved -> savedText
                 MaintenanceDetailEvent.InvoiceDeleted -> deletedText
                 is MaintenanceDetailEvent.ShowError -> event.error.loadText()
+                is MaintenanceDetailEvent.ShareInvoice -> runCatching { shareSheet.share(event.files, event.title) }
+                    .onFailure { Napier.e(it) { "Could not open the share sheet" } }
+                    .exceptionOrNull()?.let { UiError.UNKNOWN.loadText() }
             }
-            snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+            if (message != null) snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
         }
     }
 

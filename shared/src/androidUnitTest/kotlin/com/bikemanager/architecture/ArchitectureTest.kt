@@ -59,6 +59,16 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `data does not open screens`() {
+        production.files
+            .withPackage("$ROOT.data..")
+            .assertFalse(
+                additionalMessage = "La couche data écrit les fichiers et renvoie un résultat ; ouvrir une " +
+                    "feuille de partage ou un écran est une action de la UI (voir ui.share.ShareSheet).",
+            ) { file -> OPENS_SCREEN.containsMatchIn(file.code()) }
+    }
+
+    @Test
     fun `ui only uses domain models`() {
         production.files
             .withPackage("$ROOT.ui..")
@@ -153,6 +163,11 @@ class ArchitectureTest {
             "app.cash.sqldelight.",
             "org.jetbrains.compose.",
             "org.koin.",
+        )
+
+        /** Feuille de partage ou écran ouvert depuis le code (Android chooser, UIKit). */
+        val OPENS_SCREEN = Regex(
+            """\bIntent\.createChooser\b|\bUIActivityViewController\b|\bpresentViewController\b|\btopViewController\b"""
         )
 
         /** `single { FooViewModel(...) }` ou `single<FooViewModel> { ... }`. */

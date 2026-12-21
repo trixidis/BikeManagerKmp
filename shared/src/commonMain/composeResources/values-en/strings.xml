@@ -46,5 +46,6 @@
     <string name="error_invalid_credentials">Invalid credentials. Please try again.</string>
     <string name="error_user_not_found">User not found</string>
     <string name="error_google_sign_in">Google sign-in error</string>
+    <string name="share_history_title">Share maintenance history</string>
     <string name="history_export_ready">Maintenance history ready to share</string>
 </resources>

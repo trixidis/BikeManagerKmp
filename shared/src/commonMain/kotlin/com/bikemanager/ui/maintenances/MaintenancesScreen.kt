@@ -1,5 +1,9 @@
 package com.bikemanager.ui.maintenances
 
+import io.github.aakira.napier.Napier
+import com.bikemanager.presentation.error.UiError
+import bikemanager.shared.generated.resources.share_history_title
+import com.bikemanager.ui.share.rememberShareSheet
 import bikemanager.shared.generated.resources.history_export_ready
 import com.bikemanager.ui.error.text
 import com.bikemanager.ui.error.loadText
@@ -138,6 +142,8 @@ fun MaintenancesScreenContent(
     val maintenanceDeletedText = stringResource(Res.string.maintenance_deleted)
     val undoText = stringResource(Res.string.undo)
     val historyExportedText = stringResource(Res.string.history_export_ready)
+    val shareHistoryTitle = stringResource(Res.string.share_history_title)
+    val shareSheet = rememberShareSheet()
 
     // Type of the snackbar being shown, set when it is emitted (not guessed from its text)
     val lastSnackbarType = remember { mutableStateOf(SnackbarType.INFO) }
@@ -154,9 +160,12 @@ fun MaintenancesScreenContent(
                     )
                 }
                 is MaintenanceEvent.HistoryExported -> {
-                    lastSnackbarType.value = SnackbarType.SUCCESS
+                    val shared = runCatching { shareSheet.share(event.files, shareHistoryTitle) }
+                        .onFailure { Napier.e(it) { "Could not open the share sheet" } }
+                        .isSuccess
+                    lastSnackbarType.value = if (shared) SnackbarType.SUCCESS else SnackbarType.ERROR
                     snackbarHostState.showSnackbar(
-                        message = historyExportedText,
+                        message = if (shared) historyExportedText else UiError.UNKNOWN.loadText(),
                         duration = SnackbarDuration.Short
                     )
                 }

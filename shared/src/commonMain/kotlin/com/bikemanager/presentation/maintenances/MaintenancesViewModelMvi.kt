@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.domain.model.ShareableFiles
 import com.bikemanager.presentation.error.toUiError
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
@@ -204,10 +205,10 @@ class MaintenancesViewModelMvi(
     }
 
     /**
-     * Export the bike's completed maintenance history as a PDF and open the native share sheet.
+     * Export the bike's completed maintenance history as a PDF, for the UI to share.
      * Intended for resale: only done maintenances are included, most recent first.
      *
-     * On success: Emits HistoryExported event
+     * On success: Emits HistoryExported with the PDF
      * On failure: Emits ShowError event
      */
     fun exportMaintenanceHistory() {
@@ -216,8 +217,8 @@ class MaintenancesViewModelMvi(
         val bike = _currentBike.value ?: return
 
         execute(
-            onSuccess = {
-                emitEvent(MaintenanceEvent.HistoryExported)
+            onSuccess = { files ->
+                emitEvent(MaintenanceEvent.HistoryExported(files as ShareableFiles))
             }
         ) {
             exportMaintenanceHistoryUseCase(

@@ -25,7 +25,7 @@ import com.bikemanager.domain.common.Clock
 import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
 import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
-import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.PrepareInvoiceSharingUseCase
 import com.bikemanager.domain.usecase.maintenance.AddDoneMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.AddMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.AddTodoMaintenanceUseCase
@@ -95,7 +95,7 @@ val sharedModule: Module = module {
     factory { GetInvoicePagesUseCase(get()) }
     factory { SaveInvoiceUseCase(get()) }
     factory { DeleteInvoiceUseCase(get()) }
-    factory { ShareInvoiceUseCase(get()) }
+    factory { PrepareInvoiceSharingUseCase(get()) }
 
     // ViewModels (MVI Pattern)
     // Scoped to their ViewModelStoreOwner (screen / navigation entry), never singletons
@@ -122,7 +122,7 @@ val sharedModule: Module = module {
             getInvoicePagesUseCase = get(),
             saveInvoiceUseCase = get(),
             deleteInvoiceUseCase = get(),
-            shareInvoiceUseCase = get(),
+            prepareInvoiceSharingUseCase = get(),
             errorReporter = get()
         )
     }

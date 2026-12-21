@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.maintenancedetail
 
+import com.bikemanager.domain.model.ShareableFiles
 import com.bikemanager.presentation.error.toUiError
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
@@ -8,7 +9,7 @@ import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
 import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
-import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.PrepareInvoiceSharingUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,7 @@ class MaintenanceDetailViewModel(
     private val getInvoicePagesUseCase: GetInvoicePagesUseCase,
     private val saveInvoiceUseCase: SaveInvoiceUseCase,
     private val deleteInvoiceUseCase: DeleteInvoiceUseCase,
-    private val shareInvoiceUseCase: ShareInvoiceUseCase,
+    private val prepareInvoiceSharingUseCase: PrepareInvoiceSharingUseCase,
     errorReporter: ErrorReporter,
 ) : MviViewModel<MaintenanceDetailUiState, MaintenanceDetailEvent>(
     initialState = MaintenanceDetailUiState(),
@@ -77,9 +78,16 @@ class MaintenanceDetailViewModel(
         }
     }
 
-    /** @param title Used for the shared file names and the share sheet title. */
+    /**
+     * Prepares the invoice files and asks the UI to share them ([MaintenanceDetailEvent.ShareInvoice]).
+     * @param title Used for the shared file names and the share sheet title.
+     */
     fun shareInvoice(title: String) {
-        execute { shareInvoiceUseCase(maintenanceId, title) }
+        execute(
+            onSuccess = { files -> emitEvent(MaintenanceDetailEvent.ShareInvoice(files as ShareableFiles, title)) }
+        ) {
+            prepareInvoiceSharingUseCase(maintenanceId, title)
+        }
     }
 
     /** Called when the platform scanner fails to open or to read the pages. */

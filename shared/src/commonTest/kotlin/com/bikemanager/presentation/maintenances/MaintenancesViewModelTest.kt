@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.domain.model.ShareableFiles
 import com.bikemanager.presentation.error.UiError
 import app.cash.turbine.test
 import com.bikemanager.domain.common.Result
@@ -36,6 +37,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -426,13 +428,27 @@ class MaintenancesViewModelTest {
 
         assertFalse(invoiceRepository.invoices.containsKey("m1"))
     }
+
+    @Test
+    fun `export asks the ui to share the pdf`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.events.test {
+            viewModel.exportMaintenanceHistory()
+            advanceUntilIdle()
+            val event = assertIs<MaintenanceEvent.HistoryExported>(awaitItem())
+            assertEquals(NoOpExporter.pdf, event.files)
+        }
+    }
 }
 
 private object NoOpExporter : MaintenanceHistoryExporter {
-    override suspend fun exportAndShare(
+    val pdf = ShareableFiles(listOf("/cache/exports/entretiens.pdf"), "application/pdf")
+
+    override suspend fun export(
         bikeName: String,
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
-    ): Result<Unit> = Result.Success(Unit)
-
+    ): Result<ShareableFiles> = Result.Success(pdf)
 }

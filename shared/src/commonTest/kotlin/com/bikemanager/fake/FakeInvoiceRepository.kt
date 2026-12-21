@@ -1,5 +1,6 @@
 package com.bikemanager.fake
 
+import com.bikemanager.domain.model.ShareableFiles
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.invoice.InvoiceRepository
@@ -32,9 +33,10 @@ class FakeInvoiceRepository : InvoiceRepository {
         return Result.Success(Unit)
     }
 
-    override suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit> {
-        if (shouldFail || invoices[maintenanceId].isNullOrEmpty()) return failure()
+    override suspend fun prepareInvoiceForSharing(maintenanceId: String, title: String): Result<ShareableFiles> {
+        val pages = invoices[maintenanceId]
+        if (shouldFail || pages.isNullOrEmpty()) return failure()
         sharedTitles += title
-        return Result.Success(Unit)
+        return Result.Success(ShareableFiles(pages.indices.map { "/cache/exports/invoice/${title}_$it.jpg" }, "image/jpeg"))
     }
 }

@@ -2,16 +2,15 @@ package com.bikemanager.data.export
 
 import com.bikemanager.domain.export.MaintenanceHistoryExporter
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import androidx.core.content.FileProvider
 import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
+import com.bikemanager.domain.model.ShareableFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,22 +21,22 @@ import java.util.Locale
 
 /**
  * Implémentation Android : génère le PDF avec android.graphics.pdf.PdfDocument
- * et l'expose via FileProvider dans le sélecteur de partage natif.
+ * dans cacheDir/exports, le dossier exposé par le FileProvider de l'app (res/xml/file_paths.xml).
  */
 class MaintenanceHistoryExporterImpl(
     private val context: Context,
     private val errorHandler: ErrorHandler,
 ) : MaintenanceHistoryExporter {
 
-    override suspend fun exportAndShare(
+    override suspend fun export(
         bikeName: String,
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
-    ): Result<Unit> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
+    ): Result<ShareableFiles> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
         val file = withContext(Dispatchers.IO) {
             generatePdf(bikeName, countingMethod, maintenances)
         }
-        shareFile(file)
+        ShareableFiles(paths = listOf(file.absolutePath), mimeType = "application/pdf")
     }
 
     private fun generatePdf(
@@ -140,19 +139,6 @@ class MaintenanceHistoryExporterImpl(
         document.close()
 
         return file
-    }
-
-    private fun shareFile(file: File) {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        val chooser = Intent.createChooser(sendIntent, "Partager l'historique d'entretiens").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(chooser)
     }
 
     private fun formatValue(value: Float): String =
