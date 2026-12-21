@@ -7,6 +7,8 @@ import com.bikemanager.domain.usecase.auth.GetCurrentUserUseCase
 import com.bikemanager.domain.usecase.auth.SignInUseCase
 import com.bikemanager.domain.usecase.auth.SignInWithAppleUseCase
 import com.bikemanager.domain.usecase.auth.SignOutUseCase
+import com.bikemanager.domain.auth.AppleSignInOutcome
+import com.bikemanager.fake.FakeAppleSignInGateway
 import com.bikemanager.fake.FakeAuthRepository
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
@@ -21,6 +23,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -28,6 +31,7 @@ class AuthViewModelTest {
     private lateinit var repository: FakeAuthRepository
     private lateinit var getCurrentUserUseCase: GetCurrentUserUseCase
     private lateinit var signInUseCase: SignInUseCase
+    private lateinit var appleGateway: FakeAppleSignInGateway
     private lateinit var signInWithAppleUseCase: SignInWithAppleUseCase
     private lateinit var signOutUseCase: SignOutUseCase
     private lateinit var deleteAccountUseCase: DeleteAccountUseCase
@@ -40,7 +44,8 @@ class AuthViewModelTest {
         repository = FakeAuthRepository()
         getCurrentUserUseCase = GetCurrentUserUseCase(repository)
         signInUseCase = SignInUseCase(repository)
-        signInWithAppleUseCase = SignInWithAppleUseCase(repository)
+        appleGateway = FakeAppleSignInGateway(repository)
+        signInWithAppleUseCase = SignInWithAppleUseCase(appleGateway, repository)
         signOutUseCase = SignOutUseCase(repository)
         deleteAccountUseCase = DeleteAccountUseCase(repository, FakeInvoiceRepository(), FakeNotificationScheduler())
         viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
@@ -282,82 +287,42 @@ class AuthViewModelTest {
         val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
         advanceUntilIdle()
 
-        viewModel.uiState.test {
-            // Skip initial states
-            awaitItem()
+        viewModel.signInWithApple()
+        assertEquals(AuthUiState.Loading, viewModel.uiState.value)
 
-            viewModel.signInWithApple("test-token")
+        advanceUntilIdle()
+        val state = assertIs<AuthUiState.Authenticated>(viewModel.uiState.value)
+        assertEquals("apple-uid", state.user.uid)
+    }
 
-            assertEquals(AuthUiState.Loading, awaitItem())
+    @Test
+    fun `signInWithApple cancelled returns to NotAuthenticated without error`() = runTest {
+        appleGateway.result = com.bikemanager.domain.common.Result.Success(AppleSignInOutcome.CANCELLED)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        advanceUntilIdle()
 
+        viewModel.events.test {
+            viewModel.signInWithApple()
             advanceUntilIdle()
-            val state = awaitItem()
-            assertTrue(state is AuthUiState.Authenticated)
 
-            cancelAndIgnoreRemainingEvents()
+            assertEquals(AuthUiState.NotAuthenticated, viewModel.uiState.value)
+            expectNoEvents()
         }
     }
 
     @Test
-    fun `signInWithApple with nonce transitions to Loading then Authenticated on success`() = runTest {
+    fun `signInWithApple failure shows French error message`() = runTest {
+        appleGateway.result = com.bikemanager.domain.common.Result.Failure(
+            com.bikemanager.domain.common.AppError.AuthError("Auth failed")
+        )
         val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
         advanceUntilIdle()
 
-        viewModel.uiState.test {
-            // Skip initial states
-            awaitItem()
-
-            viewModel.signInWithApple("test-token", "test-nonce")
-
-            assertEquals(AuthUiState.Loading, awaitItem())
-
-            advanceUntilIdle()
-            val state = awaitItem()
-            assertTrue(state is AuthUiState.Authenticated)
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `signInWithApple with auth error shows French error message`() = runTest {
-        repository.setSignInFails(true, com.bikemanager.domain.common.AppError.AuthError("Auth failed"))
-
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        viewModel.signInWithApple()
         advanceUntilIdle()
 
-        viewModel.uiState.test {
-            // Skip initial state
-            awaitItem()
-
-            viewModel.signInWithApple("test-token")
-
-            assertEquals(AuthUiState.Loading, awaitItem())
-
-            advanceUntilIdle()
-            val state = awaitItem()
-            assertTrue(state is AuthUiState.Error)
-            assertEquals("Erreur d'authentification. Veuillez vous reconnecter.", (state as AuthUiState.Error).message)
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `signInWithApple with blank token shows French validation error`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
-        advanceUntilIdle()
-
-        viewModel.uiState.test {
-            awaitItem()
-
-            viewModel.signInWithApple("")
-            val state = awaitItem()
-            assertTrue(state is AuthUiState.Error)
-            assertEquals("Identifiants invalides. Veuillez réessayer.", (state as AuthUiState.Error).message)
-
-            cancelAndIgnoreRemainingEvents()
-        }
+        val state = assertIs<AuthUiState.Error>(viewModel.uiState.value)
+        assertEquals("Erreur d'authentification. Veuillez vous reconnecter.", state.message)
     }
 
     @Test

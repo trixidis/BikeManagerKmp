@@ -1,5 +1,7 @@
 package com.bikemanager.di
 
+import com.bikemanager.data.auth.AppleSignInGatewayImpl
+import com.bikemanager.domain.auth.AppleSignInGateway
 import com.bikemanager.data.export.MaintenanceHistoryExporterImpl
 import com.bikemanager.data.invoice.InvoiceRepositoryImpl
 import com.bikemanager.data.notification.NotificationSchedulerImpl
@@ -21,4 +23,5 @@ actual val platformModule: Module = module {
     single<NotificationScheduler> { NotificationSchedulerImpl() }
     single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl() }
     single<InvoiceRepository> { InvoiceRepositoryImpl() }
+    single<AppleSignInGateway> { AppleSignInGatewayImpl() }
 }

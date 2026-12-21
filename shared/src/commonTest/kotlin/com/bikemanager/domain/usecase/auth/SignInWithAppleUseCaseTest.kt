@@ -1,78 +1,47 @@
 package com.bikemanager.domain.usecase.auth
 
+import com.bikemanager.domain.auth.AppleSignInOutcome
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.Result
+import com.bikemanager.fake.FakeAppleSignInGateway
 import com.bikemanager.fake.FakeAuthRepository
 import kotlinx.coroutines.test.runTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
+import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class SignInWithAppleUseCaseTest {
-    private lateinit var repository: FakeAuthRepository
-    private lateinit var useCase: SignInWithAppleUseCase
+    private val authRepository = FakeAuthRepository()
+    private val gateway = FakeAppleSignInGateway(authRepository)
+    private val useCase = SignInWithAppleUseCase(gateway, authRepository)
 
-    @BeforeTest
-    fun setup() {
-        repository = FakeAuthRepository()
-        useCase = SignInWithAppleUseCase(repository)
+    @Test
+    fun `returns the signed-in user`() = runTest {
+        val result = assertIs<Result.Success<*>>(useCase())
+
+        assertEquals("apple-uid", (result.value as com.bikemanager.domain.model.User).uid)
     }
 
     @Test
-    fun `invoke signs in user and returns user`() = runTest {
-        val result = useCase("test-id-token")
+    fun `returns null when the user cancels`() = runTest {
+        gateway.result = Result.Success(AppleSignInOutcome.CANCELLED)
 
-        assertTrue(result is Result.Success)
-        val user = result.value
-        assertNotNull(user)
-        assertTrue(user.uid.contains("test-id-token"))
-        assertEquals("test@example.com", user.email)
-        assertEquals("Test User", user.displayName)
+        assertNull(assertIs<Result.Success<*>>(useCase()).value)
     }
 
     @Test
-    fun `invoke with nonce signs in user and returns user`() = runTest {
-        val result = useCase("test-id-token", "test-nonce")
+    fun `propagates the gateway failure`() = runTest {
+        val error = AppError.AuthError("boom")
+        gateway.result = Result.Failure(error)
 
-        assertTrue(result is Result.Success)
-        val user = result.value
-        assertNotNull(user)
-        assertTrue(user.uid.contains("test-id-token"))
-        assertEquals("test@example.com", user.email)
-        assertEquals("Test User", user.displayName)
+        assertEquals(error, assertIs<Result.Failure>(useCase()).error)
     }
 
     @Test
-    fun `invoke returns failure when id token is empty`() = runTest {
-        val result = useCase("")
+    fun `fails when the flow completes without an authenticated user`() = runTest {
+        gateway.userToSignIn = null
 
-        assertTrue(result is Result.Failure)
-    }
-
-    @Test
-    fun `invoke returns failure when id token is blank`() = runTest {
-        val result = useCase("   ")
-
-        assertTrue(result is Result.Failure)
-    }
-
-    @Test
-    fun `invoke returns failure when sign in fails`() = runTest {
-        repository.setSignInFails(true, AppError.AuthError("Auth failed"))
-
-        val result = useCase("valid-token")
-
-        assertTrue(result is Result.Failure)
-    }
-
-    @Test
-    fun `invoke updates repository state`() = runTest {
-        val result = useCase("test-token")
-
-        assertTrue(result is Result.Success)
-        assertTrue(repository.isSignedIn())
-        assertNotNull(repository.getCurrentUser())
+        assertIs<AppError.AuthError>(assertIs<Result.Failure>(useCase()).error)
     }
 }

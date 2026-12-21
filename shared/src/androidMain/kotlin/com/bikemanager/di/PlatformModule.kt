@@ -1,6 +1,10 @@
 package com.bikemanager.di
 
+import android.app.Application
 import android.content.Context
+import com.bikemanager.data.auth.AppleSignInGatewayImpl
+import com.bikemanager.data.auth.CurrentActivityHolder
+import com.bikemanager.domain.auth.AppleSignInGateway
 import android.content.pm.ApplicationInfo
 import com.bikemanager.data.export.MaintenanceHistoryExporterImpl
 import com.bikemanager.data.invoice.InvoiceRepositoryImpl
@@ -22,6 +26,9 @@ actual val platformModule: Module = module {
     single { MaintenanceReminderNotifier(get()) }
     single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl(get()) }
     single<InvoiceRepository> { InvoiceRepositoryImpl(get()) }
+    // createdAtStart : doit suivre les Activities dès la première
+    single(createdAtStart = true) { CurrentActivityHolder(get<Context>().applicationContext as Application) }
+    single<AppleSignInGateway> { AppleSignInGatewayImpl(get()) }
 }
 
 /** Vrai pour les builds debug de l'app (le BuildConfig de androidApp n'est pas visible depuis shared). */

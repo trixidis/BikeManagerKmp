@@ -110,14 +110,7 @@ fun LoginScreenContent(
                     if (isAndroidPlatform().not()) {
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        AppleSignInButtonContent(
-                            onSuccess = {
-                                viewModel.checkAuthState()
-                            },
-                            onError = { error ->
-                                viewModel.setError(error)
-                            }
-                        )
+                        AppleSignInButtonContent(onClick = viewModel::signInWithApple)
                     }
                 }
 
@@ -133,14 +126,7 @@ fun LoginScreenContent(
                     )
                     if (isAndroidPlatform().not()) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        AppleSignInButtonContent(
-                            onSuccess = {
-                                viewModel.checkAuthState()
-                            },
-                            onError = { error ->
-                                viewModel.setError(error)
-                            }
-                        )
+                        AppleSignInButtonContent(onClick = viewModel::signInWithApple)
                     }
                 }
 
@@ -189,36 +175,13 @@ private fun GoogleSignInButtonContent(
 }
 
 /**
- * Apple Sign In button avec gestion du flow Firebase natif.
- *
- * Cette implémentation utilise Firebase Auth SDK directement :
- * - iOS : Firebase Auth iOS SDK via CocoaPods
- * - Android : Firebase Auth Android SDK avec OAuthProvider
- *
- * Firebase gère automatiquement :
- * - Le flow natif Apple Sign In
- * - La génération/validation du nonce
- * - La création de l'utilisateur Firebase
- *
- * Après succès, on rafraîchit l'état d'authentification car Firebase
- * a déjà authentifié l'utilisateur en interne.
+ * Bouton « Sign in with Apple ». Le flux natif (et l'authentification Firebase) est lancé
+ * par le ViewModel via `SignInWithAppleUseCase` ; l'écran suit `AuthUiState`.
  */
 @Composable
-private fun AppleSignInButtonContent(
-    onSuccess: () -> Unit,
-    onError: (String) -> Unit
-) {
-    val viewModel: AuthViewModelMvi = koinInject()
-
+private fun AppleSignInButtonContent(onClick: () -> Unit) {
     AppleSignInButton(
-        onClick = {
-            // Le handler est suspend, il faut utiliser une coroutine
-            // Pour éviter de bloquer l'UI, on délègue la gestion au ViewModel
-            viewModel.handleAppleSignIn(
-                onSuccess = onSuccess,
-                onError = onError
-            )
-        },
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth()
     )
 }

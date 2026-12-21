@@ -77,7 +77,7 @@ val sharedModule: Module = module {
     // Auth Use Cases
     factory { GetCurrentUserUseCase(get()) }
     factory { SignInUseCase(get()) }
-    factory { SignInWithAppleUseCase(get()) }
+    factory { SignInWithAppleUseCase(get(), get()) }
     factory { SignOutUseCase(get()) }
     factory { DeleteAccountUseCase(get(), get(), get()) }
 
