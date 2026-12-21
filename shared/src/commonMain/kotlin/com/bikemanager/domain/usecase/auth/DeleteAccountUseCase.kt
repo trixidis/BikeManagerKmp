@@ -2,34 +2,40 @@ package com.bikemanager.domain.usecase.auth
 
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.invoice.InvoiceRepository
+import com.bikemanager.domain.notification.NotificationScheduler
 import com.bikemanager.domain.repository.AuthRepository
+import io.github.aakira.napier.Napier
 
 /**
- * Use case for deleting a user account and all associated data.
+ * Deletes the user's account and everything it owns:
+ * 1. the user's data in the database,
+ * 2. the authentication account,
+ * 3. on this device, every scheduled reminder and every stored invoice.
  *
- * Deletion order:
- * 1. Delete all user data from Firebase Realtime Database (users/{uid}/)
- * 2. Delete the Firebase Auth account
- *
- * If any step fails, the operation stops and returns the error.
+ * The local cleanup only runs once the account is deleted, and its failures do not fail the deletion.
  */
 class DeleteAccountUseCase(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val invoiceRepository: InvoiceRepository,
+    private val notificationScheduler: NotificationScheduler,
 ) {
-    /**
-     * Deletes the current user's data and account.
-     *
-     * @return Result<Unit> Success if deleted, Failure with AppError otherwise
-     */
     suspend operator fun invoke(): Result<Unit> {
         val user = authRepository.getCurrentUser()
             ?: return Result.Failure(AppError.AuthError("User not authenticated"))
 
-        // 1. Delete all user data from database
         val deleteDataResult = authRepository.deleteUserData(user.uid)
         if (deleteDataResult is Result.Failure) return deleteDataResult
 
-        // 2. Delete the Firebase Auth account
-        return authRepository.deleteAccount()
+        val deleteAccountResult = authRepository.deleteAccount()
+        if (deleteAccountResult is Result.Failure) return deleteAccountResult
+
+        notificationScheduler.cancelAllReminders().logFailure("cancel reminders")
+        invoiceRepository.deleteAllInvoices().logFailure("delete invoices")
+        return deleteAccountResult
+    }
+
+    private fun Result<Unit>.logFailure(action: String) {
+        if (this is Result.Failure) Napier.w { "Account deleted, but could not $action: ${error.message}" }
     }
 }

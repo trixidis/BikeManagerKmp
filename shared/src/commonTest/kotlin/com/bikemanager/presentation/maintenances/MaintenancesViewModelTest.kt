@@ -6,14 +6,18 @@ import com.bikemanager.domain.export.MaintenanceHistoryExporter
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.Maintenance
+import com.bikemanager.domain.usecase.bike.GetBikeUseCase
+import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddDoneMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.AddMaintenanceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddTodoMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.DeleteMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.ExportMaintenanceHistoryUseCase
 import com.bikemanager.domain.usecase.maintenance.GetMaintenancesUseCase
 import com.bikemanager.domain.usecase.maintenance.MarkMaintenanceDoneUseCase
-import com.bikemanager.domain.usecase.notification.CancelMaintenanceReminderUseCase
 import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
 import com.bikemanager.fake.FakeBikeRepository
+import com.bikemanager.fake.FakeClock
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeMaintenanceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
@@ -41,7 +45,8 @@ class MaintenancesViewModelTest {
     private lateinit var markMaintenanceDoneUseCase: MarkMaintenanceDoneUseCase
     private lateinit var deleteMaintenanceUseCase: DeleteMaintenanceUseCase
     private lateinit var scheduleReminderUseCase: ScheduleMaintenanceReminderUseCase
-    private lateinit var cancelReminderUseCase: CancelMaintenanceReminderUseCase
+    private lateinit var notificationScheduler: FakeNotificationScheduler
+    private val clock = FakeClock()
     private val testDispatcher = StandardTestDispatcher()
     private val bikeId = "bike1"
     private val invoiceRepository = FakeInvoiceRepository()
@@ -55,10 +60,10 @@ class MaintenancesViewModelTest {
         bikeRepository.setBikes(listOf(Bike(id = bikeId, name = "Test Bike")))
         getMaintenancesUseCase = GetMaintenancesUseCase(maintenanceRepository)
         addMaintenanceUseCase = AddMaintenanceUseCase(maintenanceRepository)
-        markMaintenanceDoneUseCase = MarkMaintenanceDoneUseCase(maintenanceRepository)
-        deleteMaintenanceUseCase = DeleteMaintenanceUseCase(maintenanceRepository)
-        scheduleReminderUseCase = ScheduleMaintenanceReminderUseCase(FakeNotificationScheduler(), ReminderSettings.Production)
-        cancelReminderUseCase = CancelMaintenanceReminderUseCase(FakeNotificationScheduler())
+        notificationScheduler = FakeNotificationScheduler()
+        markMaintenanceDoneUseCase = MarkMaintenanceDoneUseCase(maintenanceRepository, notificationScheduler, clock)
+        deleteMaintenanceUseCase = DeleteMaintenanceUseCase(maintenanceRepository, notificationScheduler)
+        scheduleReminderUseCase = ScheduleMaintenanceReminderUseCase(notificationScheduler, ReminderSettings.Production)
     }
 
     @AfterTest
@@ -70,14 +75,14 @@ class MaintenancesViewModelTest {
         return MaintenancesViewModelMvi(
             bikeId = bikeId,
             getMaintenancesUseCase = getMaintenancesUseCase,
-            addMaintenanceUseCase = addMaintenanceUseCase,
+            getBikeUseCase = GetBikeUseCase(bikeRepository),
+            addDoneMaintenanceUseCase = AddDoneMaintenanceUseCase(addMaintenanceUseCase, clock),
+            addTodoMaintenanceUseCase = AddTodoMaintenanceUseCase(addMaintenanceUseCase, bikeRepository, scheduleReminderUseCase),
+            restoreMaintenanceUseCase = addMaintenanceUseCase,
             markMaintenanceDoneUseCase = markMaintenanceDoneUseCase,
             deleteMaintenanceUseCase = deleteMaintenanceUseCase,
-            bikeRepository = bikeRepository,
-            scheduleReminderUseCase = scheduleReminderUseCase,
-            cancelReminderUseCase = cancelReminderUseCase,
-            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter),
-            invoiceRepository = invoiceRepository
+            deleteInvoiceUseCase = DeleteInvoiceUseCase(invoiceRepository),
+            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter)
         )
     }
 

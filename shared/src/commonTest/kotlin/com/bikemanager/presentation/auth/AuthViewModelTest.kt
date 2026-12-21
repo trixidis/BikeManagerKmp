@@ -8,6 +8,8 @@ import com.bikemanager.domain.usecase.auth.SignInUseCase
 import com.bikemanager.domain.usecase.auth.SignInWithAppleUseCase
 import com.bikemanager.domain.usecase.auth.SignOutUseCase
 import com.bikemanager.fake.FakeAuthRepository
+import com.bikemanager.fake.FakeInvoiceRepository
+import com.bikemanager.fake.FakeNotificationScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,7 +42,7 @@ class AuthViewModelTest {
         signInUseCase = SignInUseCase(repository)
         signInWithAppleUseCase = SignInWithAppleUseCase(repository)
         signOutUseCase = SignOutUseCase(repository)
-        deleteAccountUseCase = DeleteAccountUseCase(repository)
+        deleteAccountUseCase = DeleteAccountUseCase(repository, FakeInvoiceRepository(), FakeNotificationScheduler())
         viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
     }
 

@@ -26,6 +26,12 @@ class FakeInvoiceRepository : InvoiceRepository {
         return Result.Success(Unit)
     }
 
+    override suspend fun deleteAllInvoices(): Result<Unit> {
+        if (shouldFail) return failure()
+        invoices.clear()
+        return Result.Success(Unit)
+    }
+
     override suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit> {
         if (shouldFail || invoices[maintenanceId].isNullOrEmpty()) return failure()
         sharedTitles += title

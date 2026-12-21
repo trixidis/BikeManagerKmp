@@ -8,6 +8,8 @@ import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikesUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.fake.FakeBikeRepository
+import com.bikemanager.fake.FakeInvoiceRepository
+import com.bikemanager.fake.FakeNotificationScheduler
 import com.bikemanager.fake.FakeMaintenanceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +42,7 @@ class BikesViewModelTest {
         getBikesUseCase = GetBikesUseCase(bikeRepository)
         addBikeUseCase = AddBikeUseCase(bikeRepository)
         updateBikeUseCase = UpdateBikeUseCase(bikeRepository)
-        deleteBikeUseCase = DeleteBikeUseCase(bikeRepository, maintenanceRepository)
+        deleteBikeUseCase = DeleteBikeUseCase(bikeRepository, maintenanceRepository, FakeInvoiceRepository(), FakeNotificationScheduler())
     }
 
     @AfterTest

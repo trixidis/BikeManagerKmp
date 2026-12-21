@@ -80,6 +80,12 @@ class InvoiceRepositoryImpl : InvoiceRepository {
             Unit
         }
 
+    override suspend fun deleteAllInvoices(): Result<Unit> =
+        io("deleting all invoices") {
+            if (fileManager.fileExistsAtPath(rootDir)) fileManager.removeItemAtPath(rootDir, null)
+            Unit
+        }
+
     override suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit> =
         io("sharing invoice") {
             val pages = pagePaths(invoiceDir(maintenanceId))

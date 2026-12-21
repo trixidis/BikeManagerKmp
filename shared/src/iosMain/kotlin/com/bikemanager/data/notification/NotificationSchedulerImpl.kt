@@ -92,6 +92,17 @@ class NotificationSchedulerImpl : NotificationScheduler {
         DomainResult.Failure(ErrorHandler.handle(e))
     }
 
+    override suspend fun cancelAllReminders(): DomainResult<Unit> = try {
+        notificationCenter.removeAllPendingNotificationRequests()
+        Napier.d { "Toutes les notifications annulées" }
+        DomainResult.Success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Napier.e("Erreur lors de l'annulation des notifications", e)
+        DomainResult.Failure(ErrorHandler.handle(e))
+    }
+
     /**
      * Demande les permissions de notification.
      * @return true si autorisé, false sinon

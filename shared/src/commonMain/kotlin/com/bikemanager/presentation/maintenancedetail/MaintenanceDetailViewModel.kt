@@ -4,7 +4,10 @@ import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
-import com.bikemanager.domain.invoice.InvoiceRepository
+import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
+import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +19,10 @@ import kotlinx.coroutines.launch
  */
 class MaintenanceDetailViewModel(
     private val maintenanceId: String,
-    private val invoiceRepository: InvoiceRepository
+    private val getInvoicePagesUseCase: GetInvoicePagesUseCase,
+    private val saveInvoiceUseCase: SaveInvoiceUseCase,
+    private val deleteInvoiceUseCase: DeleteInvoiceUseCase,
+    private val shareInvoiceUseCase: ShareInvoiceUseCase
 ) : MviViewModel<MaintenanceDetailUiState, MaintenanceDetailEvent>(
     initialState = MaintenanceDetailUiState()
 ) {
@@ -29,7 +35,7 @@ class MaintenanceDetailViewModel(
 
     private fun loadInvoice() {
         viewModelScope.launch {
-            invoiceRepository.getInvoicePages(maintenanceId).fold(
+            getInvoicePagesUseCase(maintenanceId).fold(
                 onSuccess = { pages -> updateState { it.copy(invoice = pages.toInvoiceState()) } },
                 onFailure = { error ->
                     updateState { it.copy(invoice = InvoiceState.None) }
@@ -44,7 +50,7 @@ class MaintenanceDetailViewModel(
         if (pages.isEmpty() || state.value.isSaving) return
         updateState { it.copy(isSaving = true) }
         viewModelScope.launch {
-            invoiceRepository.saveInvoice(maintenanceId, pages).fold(
+            saveInvoiceUseCase(maintenanceId, pages).fold(
                 onSuccess = {
                     updateState { it.copy(invoice = InvoiceState.Attached(pages), isSaving = false) }
                     emitEvent(MaintenanceDetailEvent.InvoiceSaved)
@@ -64,13 +70,13 @@ class MaintenanceDetailViewModel(
                 emitEvent(MaintenanceDetailEvent.InvoiceDeleted)
             }
         ) {
-            invoiceRepository.deleteInvoice(maintenanceId)
+            deleteInvoiceUseCase(maintenanceId)
         }
     }
 
     /** @param title Used for the shared file names and the share sheet title. */
     fun shareInvoice(title: String) {
-        execute { invoiceRepository.shareInvoice(maintenanceId, title) }
+        execute { shareInvoiceUseCase(maintenanceId, title) }
     }
 
     /** Called when the platform scanner fails to open or to read the pages. */

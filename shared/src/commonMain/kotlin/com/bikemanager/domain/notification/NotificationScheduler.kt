@@ -17,4 +17,9 @@ interface NotificationScheduler {
      * Annule le rappel planifié pour [maintenanceId], s'il existe.
      */
     suspend fun cancelReminder(maintenanceId: String): Result<Unit>
+
+    /**
+     * Annule tous les rappels planifiés par l'application (ex. à la suppression du compte).
+     */
+    suspend fun cancelAllReminders(): Result<Unit>
 }

@@ -53,6 +53,9 @@ class InvoiceRepositoryImpl(
     override suspend fun deleteInvoice(maintenanceId: String): Result<Unit> =
         io("deleting invoice") { invoiceDir(maintenanceId).deleteRecursively(); Unit }
 
+    override suspend fun deleteAllInvoices(): Result<Unit> =
+        io("deleting all invoices") { rootDir.deleteRecursively(); Unit }
+
     override suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit> =
         io("sharing invoice") {
             val pages = invoiceDir(maintenanceId).pageFiles()

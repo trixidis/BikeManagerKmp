@@ -30,6 +30,7 @@ class NotificationSchedulerImpl(
             .setInitialDelay(delay.toJavaDuration())
             .setInputData(ReminderWorkData.write(reminder))
             .addTag(reminder.maintenanceId)
+            .addTag(REMINDER_TAG)
             .build()
 
         workManager.enqueueUniqueWork(reminder.maintenanceId, ExistingWorkPolicy.REPLACE, workRequest)
@@ -41,4 +42,15 @@ class NotificationSchedulerImpl(
             workManager.cancelUniqueWork(maintenanceId)
             Napier.d { "Rappel annulé : $maintenanceId" }
         }
+
+    override suspend fun cancelAllReminders(): Result<Unit> =
+        ErrorHandler.catching("annulation de tous les rappels") {
+            workManager.cancelAllWorkByTag(REMINDER_TAG)
+            Napier.d { "Tous les rappels annulés" }
+        }
+
+    private companion object {
+        /** Posé sur chaque rappel pour pouvoir tous les annuler (les rappels planifiés avant ce tag n'en ont pas). */
+        const val REMINDER_TAG = "maintenance_reminder"
+    }
 }

@@ -1,7 +1,13 @@
 package com.bikemanager.domain.usecase.maintenance
 
 import com.bikemanager.domain.model.Maintenance
+import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.model.Bike
+import com.bikemanager.domain.model.CountingMethod
+import com.bikemanager.domain.notification.MaintenanceReminder
 import com.bikemanager.fake.FakeMaintenanceRepository
+import com.bikemanager.fake.FakeNotificationScheduler
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -10,12 +16,14 @@ import kotlin.test.assertTrue
 
 class DeleteMaintenanceUseCaseTest {
     private lateinit var repository: FakeMaintenanceRepository
+    private lateinit var scheduler: FakeNotificationScheduler
     private lateinit var useCase: DeleteMaintenanceUseCase
 
     @BeforeTest
     fun setup() {
         repository = FakeMaintenanceRepository()
-        useCase = DeleteMaintenanceUseCase(repository)
+        scheduler = FakeNotificationScheduler()
+        useCase = DeleteMaintenanceUseCase(repository, scheduler)
     }
 
     @Test
@@ -122,4 +130,28 @@ class DeleteMaintenanceUseCaseTest {
         assertEquals(1, result.size)
         assertEquals("bike1", result[0].bikeId)
     }
+
+    @Test
+    fun `invoke cancels the reminder of the deleted maintenance`() = runTest {
+        repository.setMaintenances(listOf(Maintenance(id = "m1", name = "Todo", bikeId = "bike1")))
+        scheduler.scheduleReminder(reminder("m1"), 7.days)
+
+        useCase("m1", "bike1")
+
+        assertTrue(!scheduler.isScheduled("m1"))
+    }
+
+    @Test
+    fun `invoke keeps the reminder when the deletion fails`() = runTest {
+        repository.setMaintenances(listOf(Maintenance(id = "m1", name = "Todo", bikeId = "bike1")))
+        repository.setDeleteFails(true)
+        scheduler.scheduleReminder(reminder("m1"), 7.days)
+
+        val result = useCase("m1", "bike1")
+
+        assertTrue(result is Result.Failure)
+        assertTrue(scheduler.isScheduled("m1"))
+    }
+
+    private fun reminder(id: String) = MaintenanceReminder(id, "Todo", "bike1", "Bike", CountingMethod.KM)
 }

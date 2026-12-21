@@ -3,7 +3,11 @@ package com.bikemanager.domain.usecase.maintenance
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.fake.FakeMaintenanceRepository
-import com.bikemanager.util.currentTimeMillis
+import com.bikemanager.domain.model.CountingMethod
+import com.bikemanager.domain.notification.MaintenanceReminder
+import com.bikemanager.fake.FakeClock
+import com.bikemanager.fake.FakeNotificationScheduler
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -12,12 +16,15 @@ import kotlin.test.assertTrue
 
 class MarkMaintenanceDoneUseCaseTest {
     private lateinit var repository: FakeMaintenanceRepository
+    private lateinit var scheduler: FakeNotificationScheduler
+    private val clock = FakeClock()
     private lateinit var useCase: MarkMaintenanceDoneUseCase
 
     @BeforeTest
     fun setup() {
         repository = FakeMaintenanceRepository()
-        useCase = MarkMaintenanceDoneUseCase(repository)
+        scheduler = FakeNotificationScheduler()
+        useCase = MarkMaintenanceDoneUseCase(repository, scheduler, clock)
     }
 
     @Test
@@ -76,15 +83,12 @@ class MarkMaintenanceDoneUseCaseTest {
     fun `invoke sets current timestamp`() = runTest {
         val maintenance = Maintenance(id = "m1", name = "Test", isDone = false, bikeId = "bike1")
         repository.setMaintenances(listOf(maintenance))
-        val beforeTime = currentTimeMillis()
+        clock.now = 1_234_567L
 
         val result = useCase(maintenanceId = "m1", bikeId = "bike1", value = 1000f)
 
         assertTrue(result is Result.Success)
-        val afterTime = currentTimeMillis()
-        val maintenanceResult = repository.getCurrentMaintenances()[0]
-        assertTrue(maintenanceResult.date >= beforeTime)
-        assertTrue(maintenanceResult.date <= afterTime)
+        assertEquals(1_234_567L, repository.getCurrentMaintenances()[0].date)
     }
 
     @Test
@@ -129,5 +133,26 @@ class MarkMaintenanceDoneUseCaseTest {
         assertTrue(result is Result.Success)
         val maintenanceResult = repository.getCurrentMaintenances()[0]
         assertEquals(1234.5f, maintenanceResult.value)
+    }
+
+    @Test
+    fun `invoke cancels the reminder of the maintenance`() = runTest {
+        repository.setMaintenances(listOf(Maintenance(id = "m1", name = "Todo", bikeId = "bike1")))
+        scheduler.scheduleReminder(MaintenanceReminder("m1", "Todo", "bike1", "Bike", CountingMethod.KM), 7.days)
+
+        useCase(maintenanceId = "m1", bikeId = "bike1", value = 1000f)
+
+        assertTrue(!scheduler.isScheduled("m1"))
+    }
+
+    @Test
+    fun `invoke keeps the reminder when marking fails`() = runTest {
+        repository.setMaintenances(listOf(Maintenance(id = "m1", name = "Todo", bikeId = "bike1")))
+        repository.setMarkDoneFails(true)
+        scheduler.scheduleReminder(MaintenanceReminder("m1", "Todo", "bike1", "Bike", CountingMethod.KM), 7.days)
+
+        useCase(maintenanceId = "m1", bikeId = "bike1", value = 1000f)
+
+        assertTrue(scheduler.isScheduled("m1"))
     }
 }

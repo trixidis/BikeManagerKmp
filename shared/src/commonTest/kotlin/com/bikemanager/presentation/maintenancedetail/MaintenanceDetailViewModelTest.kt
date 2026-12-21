@@ -1,6 +1,10 @@
 package com.bikemanager.presentation.maintenancedetail
 
 import app.cash.turbine.test
+import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
+import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
 import com.bikemanager.fake.FakeInvoiceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +41,13 @@ class MaintenanceDetailViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel() = MaintenanceDetailViewModel(maintenanceId, repository)
+    private fun createViewModel() = MaintenanceDetailViewModel(
+        maintenanceId = maintenanceId,
+        getInvoicePagesUseCase = GetInvoicePagesUseCase(repository),
+        saveInvoiceUseCase = SaveInvoiceUseCase(repository),
+        deleteInvoiceUseCase = DeleteInvoiceUseCase(repository),
+        shareInvoiceUseCase = ShareInvoiceUseCase(repository)
+    )
 
     @Test
     fun `starts loading then shows no invoice`() = runTest {

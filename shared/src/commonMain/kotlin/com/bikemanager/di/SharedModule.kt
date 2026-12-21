@@ -13,9 +13,18 @@ import com.bikemanager.domain.usecase.auth.SignInWithAppleUseCase
 import com.bikemanager.domain.usecase.auth.SignOutUseCase
 import com.bikemanager.domain.usecase.bike.AddBikeUseCase
 import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
+import com.bikemanager.domain.usecase.bike.GetBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikesUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
+import com.bikemanager.data.time.SystemClock
+import com.bikemanager.domain.common.Clock
+import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
+import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddDoneMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.AddMaintenanceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddTodoMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.DeleteMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.ExportMaintenanceHistoryUseCase
 import com.bikemanager.domain.usecase.maintenance.GetMaintenancesUseCase
@@ -42,18 +51,22 @@ val sharedModule: Module = module {
     single<AuthRepository> { AuthRepositoryImpl() }
     single<BikeRepository> { BikeRepositoryImpl(get()) }
     single<MaintenanceRepository> { MaintenanceRepositoryImpl(get()) }
+    single<Clock> { SystemClock }
 
     // Bike Use Cases
     factory { GetBikesUseCase(get()) }
+    factory { GetBikeUseCase(get()) }
     factory { AddBikeUseCase(get()) }
     factory { UpdateBikeUseCase(get()) }
-    factory { DeleteBikeUseCase(get(), get()) }
+    factory { DeleteBikeUseCase(get(), get(), get(), get()) }
 
     // Maintenance Use Cases
     factory { GetMaintenancesUseCase(get()) }
     factory { AddMaintenanceUseCase(get()) }
-    factory { MarkMaintenanceDoneUseCase(get()) }
-    factory { DeleteMaintenanceUseCase(get()) }
+    factory { AddDoneMaintenanceUseCase(get(), get()) }
+    factory { AddTodoMaintenanceUseCase(get(), get(), get()) }
+    factory { MarkMaintenanceDoneUseCase(get(), get(), get()) }
+    factory { DeleteMaintenanceUseCase(get(), get()) }
     factory { ExportMaintenanceHistoryUseCase(get()) }
 
     // Notification Use Cases
@@ -66,7 +79,13 @@ val sharedModule: Module = module {
     factory { SignInUseCase(get()) }
     factory { SignInWithAppleUseCase(get()) }
     factory { SignOutUseCase(get()) }
-    factory { DeleteAccountUseCase(get()) }
+    factory { DeleteAccountUseCase(get(), get(), get()) }
+
+    // Invoice Use Cases
+    factory { GetInvoicePagesUseCase(get()) }
+    factory { SaveInvoiceUseCase(get()) }
+    factory { DeleteInvoiceUseCase(get()) }
+    factory { ShareInvoiceUseCase(get()) }
 
     // ViewModels (MVI Pattern)
     single { AuthViewModelMvi(get(), get(), get(), get(), get()) }
@@ -75,20 +94,23 @@ val sharedModule: Module = module {
         MaintenancesViewModelMvi(
             bikeId = bikeId,
             getMaintenancesUseCase = get(),
-            addMaintenanceUseCase = get(),
+            getBikeUseCase = get(),
+            addDoneMaintenanceUseCase = get(),
+            addTodoMaintenanceUseCase = get(),
+            restoreMaintenanceUseCase = get(),
             markMaintenanceDoneUseCase = get(),
             deleteMaintenanceUseCase = get(),
-            bikeRepository = get(),
-            scheduleReminderUseCase = get(),
-            cancelReminderUseCase = get(),
-            exportMaintenanceHistoryUseCase = get(),
-            invoiceRepository = get()
+            deleteInvoiceUseCase = get(),
+            exportMaintenanceHistoryUseCase = get()
         )
     }
     factory { (maintenanceId: String) ->
         MaintenanceDetailViewModel(
             maintenanceId = maintenanceId,
-            invoiceRepository = get()
+            getInvoicePagesUseCase = get(),
+            saveInvoiceUseCase = get(),
+            deleteInvoiceUseCase = get(),
+            shareInvoiceUseCase = get()
         )
     }
 }
