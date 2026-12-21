@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package com.bikemanager.data.export
 
 import com.bikemanager.domain.export.MaintenanceHistoryExporter
@@ -5,6 +7,7 @@ import com.bikemanager.domain.common.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
+import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
@@ -14,6 +17,8 @@ import platform.Foundation.NSLocale
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.writeToFile
 import platform.UIKit.NSFontAttributeName
 import platform.UIKit.NSForegroundColorAttributeName
 import platform.UIKit.UIActivityViewController
@@ -26,6 +31,8 @@ import platform.UIKit.UIGraphicsPDFRendererContext
 import platform.UIKit.UIUserInterfaceIdiomPad
 import platform.UIKit.UIWindow
 import platform.UIKit.UIWindowScene
+import platform.UIKit.drawAtPoint
+import platform.UIKit.popoverPresentationController
 
 /**
  * Implémentation iOS : génère le PDF avec UIGraphicsPDFRenderer
@@ -53,7 +60,7 @@ class MaintenanceHistoryExporterImpl : MaintenanceHistoryExporter {
         val bottomLimit = pageHeight - margin
 
         val frLocale = NSLocale(localeIdentifier = "fr_FR")
-        val dateFormat = NSDateFormatter().apply {
+        val dayFormatter = NSDateFormatter().apply {
             dateFormat = "dd/MM/yyyy"
             locale = frLocale
         }
@@ -123,7 +130,7 @@ class MaintenanceHistoryExporterImpl : MaintenanceHistoryExporter {
                     drawTableHeader()
                 }
 
-                val dateText = dateFormat.stringFromDate(
+                val dateText = dayFormatter.stringFromDate(
                     NSDate.dateWithTimeIntervalSince1970(maintenance.date / 1000.0)
                 )
                 val valueText = "${formatValue(maintenance.value)} $unit"
