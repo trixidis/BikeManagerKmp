@@ -1,19 +1,20 @@
 package com.bikemanager.domain.usecase.maintenance
 
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.Clock
 import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.notification.NotificationScheduler
 import com.bikemanager.domain.repository.MaintenanceRepository
-import com.bikemanager.util.currentTimeMillis
 
 /**
- * Use case for marking a maintenance as done.
+ * Use case for marking a maintenance as done, now, at [value] km or hours.
+ * Its reminder is cancelled once it is done.
  */
 class MarkMaintenanceDoneUseCase(
-    private val repository: MaintenanceRepository
+    private val repository: MaintenanceRepository,
+    private val notificationScheduler: NotificationScheduler,
+    private val clock: Clock,
 ) {
-    /**
-     * Marks a maintenance as done with the given value.
-     */
     suspend operator fun invoke(maintenanceId: String, bikeId: String, value: Float): Result<Unit> {
         if (value < 0) {
             return Result.Failure(
@@ -31,12 +32,15 @@ class MarkMaintenanceDoneUseCase(
                 )
             )
         }
-
-        return repository.markMaintenanceDone(
+        val result = repository.markMaintenanceDone(
             id = maintenanceId,
             bikeId = bikeId,
             value = value,
-            date = currentTimeMillis()
+            date = clock.nowMillis()
         )
+        if (result is Result.Success) {
+            notificationScheduler.cancelReminder(maintenanceId).onReminderFailure(maintenanceId)
+        }
+        return result
     }
 }

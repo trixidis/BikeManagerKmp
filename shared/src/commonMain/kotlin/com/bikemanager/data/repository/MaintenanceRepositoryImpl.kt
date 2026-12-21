@@ -1,7 +1,7 @@
 package com.bikemanager.data.repository
 
 import com.bikemanager.domain.common.AppError
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.domain.repository.AuthRepository
@@ -20,7 +20,8 @@ import kotlinx.coroutines.withTimeout
  * Uses Firebase Realtime Database with offline persistence.
  */
 class MaintenanceRepositoryImpl(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val errorHandler: ErrorHandler,
 ) : MaintenanceRepository {
 
     private val database = Firebase.database
@@ -87,7 +88,7 @@ class MaintenanceRepositoryImpl(
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, "loading maintenances"))
+                Result.Failure(errorHandler.handle(e, "loading maintenances"))
             }
         }
     }
@@ -113,7 +114,7 @@ class MaintenanceRepositoryImpl(
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, "loading done maintenances"))
+                Result.Failure(errorHandler.handle(e, "loading done maintenances"))
             }
         }
     }
@@ -139,7 +140,7 @@ class MaintenanceRepositoryImpl(
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, "loading todo maintenances"))
+                Result.Failure(errorHandler.handle(e, "loading todo maintenances"))
             }
         }
     }
@@ -152,7 +153,7 @@ class MaintenanceRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("adding maintenance") {
+        return errorHandler.catching("adding maintenance") {
             withTimeout(10_000L) { // 10 second timeout
                 // Use existing ID if provided (for undo), otherwise generate new one
                 val targetRef = if (maintenance.id.isNotEmpty()) {
@@ -193,7 +194,7 @@ class MaintenanceRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("updating maintenance") {
+        return errorHandler.catching("updating maintenance") {
             withTimeout(10_000L) { // 10 second timeout
                 val data = mapOf(
                     "nameMaintenance" to maintenance.name,
@@ -215,7 +216,7 @@ class MaintenanceRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("marking maintenance done") {
+        return errorHandler.catching("marking maintenance done") {
             withTimeout(10_000L) { // 10 second timeout
                 val updates = mapOf(
                     "isDone" to true,
@@ -236,7 +237,7 @@ class MaintenanceRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("deleting maintenance") {
+        return errorHandler.catching("deleting maintenance") {
             withTimeout(10_000L) { // 10 second timeout
                 ref.child(id).removeValue()
                 Napier.d { "Maintenance deleted: $id" }
@@ -252,7 +253,7 @@ class MaintenanceRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("deleting all maintenances for bike") {
+        return errorHandler.catching("deleting all maintenances for bike") {
             withTimeout(10_000L) { // 10 second timeout
                 ref.removeValue()
                 Napier.d { "All maintenances deleted for bike: $bikeId" }

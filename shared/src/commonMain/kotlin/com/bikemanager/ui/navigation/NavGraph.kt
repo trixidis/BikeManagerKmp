@@ -10,12 +10,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.bikemanager.presentation.auth.AuthViewModelMvi
 import androidx.navigation.toRoute
 
 @Composable
 fun BikeManagerNavGraph(
     navController: NavHostController,
-    startDestination: Any
+    startDestination: Any,
+    authViewModel: AuthViewModelMvi
 ) {
     CompositionLocalProvider(LocalNavController provides navController) {
         NavHost(
@@ -48,12 +50,13 @@ fun BikeManagerNavGraph(
         ) {
             composable<Route.Login> {
                 com.bikemanager.ui.auth.LoginScreenContent(
+                    viewModel = authViewModel,
                     onSignedIn = { /* Navigation handled by App.kt auth state observer */ }
                 )
             }
 
             composable<Route.Bikes> {
-                com.bikemanager.ui.bikes.BikesScreenContent()
+                com.bikemanager.ui.bikes.BikesScreenContent(authViewModel = authViewModel)
             }
 
             composable<Route.Maintenances> { backStackEntry ->

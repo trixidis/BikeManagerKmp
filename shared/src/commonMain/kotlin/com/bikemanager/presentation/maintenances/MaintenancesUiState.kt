@@ -1,6 +1,7 @@
 package com.bikemanager.presentation.maintenances
 
 import com.bikemanager.domain.model.Maintenance
+import com.bikemanager.domain.model.currentUsage
 
 /**
  * UI state for the maintenances screen.
@@ -13,11 +14,13 @@ sealed class MaintenancesUiState {
     data object Loading : MaintenancesUiState()
 
     /**
-     * Success state with done and todo maintenance lists.
+     * Success state with done and todo maintenance lists,
+     * and the bike's current usage (km or hours, see `currentUsage`).
      */
     data class Success(
         val doneMaintenances: List<Maintenance>,
-        val todoMaintenances: List<Maintenance>
+        val todoMaintenances: List<Maintenance>,
+        val currentUsage: Float = doneMaintenances.currentUsage(),
     ) : MaintenancesUiState()
 
     /**

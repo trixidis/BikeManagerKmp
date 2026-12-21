@@ -3,10 +3,10 @@ package com.bikemanager.presentation.base
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.common.onFailure
 import com.bikemanager.domain.common.onSuccess
-import com.bikemanager.util.crash.CrashReporter
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -35,9 +35,11 @@ import kotlinx.coroutines.launch
  * @param State The type representing persistent UI state
  * @param Event The type representing one-shot UI events
  * @param initialState The initial state value
+ * @param errorReporter Reports unexpected exceptions (never the AppErrors returned by use cases)
  */
 abstract class MviViewModel<State, Event>(
-    initialState: State
+    initialState: State,
+    private val errorReporter: ErrorReporter,
 ) : ViewModel() {
 
     // ========== State Management ==========
@@ -114,7 +116,7 @@ abstract class MviViewModel<State, Event>(
             } catch (e: Throwable) {
                 // Unexpected exception (shouldn't happen if operation properly returns Result)
                 Napier.e(e) { "Unexpected exception in execute()" }
-                CrashReporter.recordException(e, "Unexpected exception in execute()")
+                errorReporter.recordException(e, "Unexpected exception in execute()")
                 val appError = when (e) {
                     is AppError -> e
                     else -> AppError.UnknownError(
@@ -204,7 +206,7 @@ abstract class MviViewModel<State, Event>(
 
                     // If we reach here, it's not a CancellationException
                     Napier.e(error) { "Error in flow observation" }
-                    CrashReporter.recordException(error, "Error in flow observation")
+                    errorReporter.recordException(error, "Error in flow observation")
 
                     // Convert to AppError and handle
                     val appError = when (error) {
@@ -226,7 +228,7 @@ abstract class MviViewModel<State, Event>(
                     } catch (e: Throwable) {
                         // Unexpected exception in transform
                         Napier.e(e) { "Error transforming state" }
-                        CrashReporter.recordException(e, "Error transforming state")
+                        errorReporter.recordException(e, "Error transforming state")
                         val appError = when (e) {
                             is AppError -> e
                             else -> AppError.UnknownError(

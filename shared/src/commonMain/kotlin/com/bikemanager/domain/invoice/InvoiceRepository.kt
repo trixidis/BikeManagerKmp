@@ -18,6 +18,9 @@ interface InvoiceRepository {
     /** Deletes the invoice of the maintenance. Succeeds when there is none. */
     suspend fun deleteInvoice(maintenanceId: String): Result<Unit>
 
+    /** Deletes every invoice stored on the device (e.g. when the account is deleted). */
+    suspend fun deleteAllInvoices(): Result<Unit>
+
     /** Opens the native share sheet with the invoice pages. */
     suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit>
 }

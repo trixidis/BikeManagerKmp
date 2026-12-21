@@ -2,17 +2,17 @@ package com.bikemanager.presentation.bikes
 
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.usecase.bike.AddBikeUseCase
 import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
-import com.bikemanager.domain.usecase.bike.GetBikesUseCase
+import com.bikemanager.domain.usecase.bike.GetBikesWithUsageUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -30,18 +30,20 @@ import kotlinx.coroutines.launch
  *
  * CancellationException handling is guaranteed by base class.
  *
- * @param getBikesUseCase Use case to observe bikes stream
+ * @param getBikesWithUsageUseCase Use case to observe the bikes and their current usage
  * @param addBikeUseCase Use case to add a bike
  * @param updateBikeUseCase Use case to update a bike
  * @param deleteBikeUseCase Use case to delete a bike with cascade
  */
 class BikesViewModelMvi(
-    private val getBikesUseCase: GetBikesUseCase,
+    private val getBikesWithUsageUseCase: GetBikesWithUsageUseCase,
     private val addBikeUseCase: AddBikeUseCase,
     private val updateBikeUseCase: UpdateBikeUseCase,
-    private val deleteBikeUseCase: DeleteBikeUseCase
+    private val deleteBikeUseCase: DeleteBikeUseCase,
+    errorReporter: ErrorReporter,
 ) : MviViewModel<BikesUiState, BikeEvent>(
-    initialState = BikesUiState.Loading
+    initialState = BikesUiState.Loading,
+    errorReporter = errorReporter,
 ) {
 
     /**
@@ -50,22 +52,11 @@ class BikesViewModelMvi(
      */
     val uiState: StateFlow<BikesUiState> = state
 
-    private var bikesObserveJob: Job? = null
-
     init {
         observeBikes()
     }
 
     // ========== Public API - Intent Handlers ==========
-
-    /**
-     * Reload bikes by cancelling the current observation and re-subscribing.
-     * Called when the user re-authenticates (e.g. after sign-out/sign-in or account deletion).
-     */
-    fun reload() {
-        updateState { BikesUiState.Loading }
-        observeBikes()
-    }
 
     /**
      * Add a new bike with the given name.
@@ -183,25 +174,24 @@ class BikesViewModelMvi(
      * - Success → Success/Empty (on updates)
      */
     private fun observeBikes() {
-        bikesObserveJob?.cancel()
-        bikesObserveJob = viewModelScope.launch {
-            getBikesUseCase()
+        viewModelScope.launch {
+            getBikesWithUsageUseCase()
                 .catch { error ->
                     ensureActive()
                     // Only log - don't emit user-facing error.
                     // Flow termination is expected during sign-out/account deletion
                     // (Firebase listener gets "Permission denied" when auth is revoked).
-                    // reload() will re-subscribe with valid auth.
+                    // The ViewModel is scoped to the bikes screen: a new one is created after re-authentication.
                     Napier.w(error) { "Bikes observation terminated" }
                 }
                 .collect { result ->
                     updateState {
                         result.fold(
-                            onSuccess = { bikes ->
+                            onSuccess = { (bikes, totals) ->
                                 if (bikes.isEmpty()) {
                                     BikesUiState.Empty()
                                 } else {
-                                    BikesUiState.Success(bikes)
+                                    BikesUiState.Success(bikes, totals)
                                 }
                             },
                             onFailure = { error ->

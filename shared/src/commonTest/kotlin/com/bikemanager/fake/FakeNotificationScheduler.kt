@@ -18,6 +18,11 @@ class FakeNotificationScheduler : NotificationScheduler {
         return Result.Success(Unit)
     }
 
+    override suspend fun cancelAllReminders(): Result<Unit> {
+        scheduled.clear()
+        return Result.Success(Unit)
+    }
+
     fun isScheduled(maintenanceId: String): Boolean = maintenanceId in scheduled
 
     fun scheduledReminder(maintenanceId: String): MaintenanceReminder? = scheduled[maintenanceId]?.first

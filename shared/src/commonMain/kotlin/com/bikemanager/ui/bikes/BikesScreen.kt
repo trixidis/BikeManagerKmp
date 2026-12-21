@@ -36,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,10 +53,7 @@ import bikemanager.shared.generated.resources.delete_account_title
 import bikemanager.shared.generated.resources.my_maintenances
 import bikemanager.shared.generated.resources.no_bikes
 import bikemanager.shared.generated.resources.sign_out
-import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Bike
-import com.bikemanager.domain.model.Maintenance
-import com.bikemanager.domain.usecase.maintenance.GetMaintenancesUseCase
 import com.bikemanager.presentation.auth.AuthViewModelMvi
 import com.bikemanager.presentation.bikes.BikeEvent
 import com.bikemanager.presentation.bikes.BikesUiState
@@ -72,16 +68,14 @@ import com.bikemanager.ui.navigation.LocalNavController
 import com.bikemanager.ui.navigation.Route
 import com.bikemanager.ui.theme.AccentOrange
 import com.bikemanager.ui.theme.Dimens
-import kotlinx.coroutines.flow.firstOrNull
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BikesScreenContent(
-    viewModel: BikesViewModelMvi = koinInject(),
-    authViewModel: AuthViewModelMvi = koinInject(),
-    getMaintenancesUseCase: GetMaintenancesUseCase = koinInject()
+    authViewModel: AuthViewModelMvi,
+    viewModel: BikesViewModelMvi = koinViewModel()
 ) {
     val navController = LocalNavController.current
     val uiState by viewModel.uiState.collectAsState()
@@ -91,41 +85,6 @@ fun BikesScreenContent(
     val showDeleteAccountDialog = remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    // Calculate total km/hours for each bike
-    val bikeTotals = remember { mutableStateMapOf<String, Float>() }
-
-    LaunchedEffect(uiState) {
-        if (uiState is BikesUiState.Success) {
-            val bikes = (uiState as BikesUiState.Success).bikes
-            bikes.forEach { currentBike ->
-                val result = getMaintenancesUseCase(currentBike.id).firstOrNull()
-                if (result != null) {
-                    when (result) {
-                        is Result.Success -> {
-                            val doneList = result.value.first
-                            val todoList = result.value.second
-                            // Get max value from all maintenances (done + todo)
-                            val allMaintenances: List<Maintenance> = doneList + todoList
-                            val values = allMaintenances.mapNotNull { maintenance ->
-                                maintenance.value
-                            }
-                            val maxValue = if (values.isNotEmpty()) {
-                                values.max()
-                            } else {
-                                0f
-                            }
-                            bikeTotals[currentBike.id] = maxValue
-                        }
-
-                        is Result.Failure -> {
-                            // Ignore errors, keep default 0
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     // Extract strings for use inside LaunchedEffect (non-composable context)
     val bikeAddedText = stringResource(Res.string.bike_added)
@@ -167,7 +126,6 @@ fun BikesScreenContent(
 
     BikesScreen(
         uiState = uiState,
-        bikeTotals = bikeTotals,
         onAddBikeClick = { showAddDialog.value = true },
         onBikeClick = { bike ->
             navController.navigate(
@@ -268,12 +226,10 @@ fun BikesScreenContent(
  * screenshot tests with fake data.
  *
  * @param uiState Current bikes list state
- * @param bikeTotals Total km/hours per bike id (missing entries display 0)
  */
 @Composable
 fun BikesScreen(
     uiState: BikesUiState,
-    bikeTotals: Map<String, Float>,
     onAddBikeClick: () -> Unit,
     onBikeClick: (Bike) -> Unit,
     onEditBikeClick: (Bike) -> Unit,
@@ -405,7 +361,7 @@ Scaffold(
                         ) { bike ->
                             BikeItem(
                                 bike = bike,
-                                totalKmOrHours = bikeTotals[bike.id] ?: 0f,
+                                totalKmOrHours = state.totals[bike.id] ?: 0f,
                                 onClick = { onBikeClick(bike) },
                                 onEditClick = { onEditBikeClick(bike) },
                                 onLongPress = { onBikeLongPress(bike) }

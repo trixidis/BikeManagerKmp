@@ -13,9 +13,13 @@ sealed class BikesUiState {
     data object Loading : BikesUiState()
 
     /**
-     * Success state with list of bikes from local database.
+     * Success state with the bikes and their current usage (km or hours) by bike id.
+     * A bike missing from [totals] displays 0.
      */
-    data class Success(val bikes: List<Bike>) : BikesUiState()
+    data class Success(
+        val bikes: List<Bike>,
+        val totals: Map<String, Float> = emptyMap(),
+    ) : BikesUiState()
 
     /**
      * Error state with error message.

@@ -1,9 +1,11 @@
 package com.bikemanager.presentation.auth
 
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.common.fold
+import com.bikemanager.domain.model.User
 import com.bikemanager.domain.usecase.auth.DeleteAccountUseCase
 import com.bikemanager.domain.usecase.auth.GetCurrentUserUseCase
 import com.bikemanager.domain.usecase.auth.SignInUseCase
@@ -36,9 +38,11 @@ class AuthViewModelMvi(
     private val signInUseCase: SignInUseCase,
     private val signInWithAppleUseCase: SignInWithAppleUseCase,
     private val signOutUseCase: SignOutUseCase,
-    private val deleteAccountUseCase: DeleteAccountUseCase
+    private val deleteAccountUseCase: DeleteAccountUseCase,
+    errorReporter: ErrorReporter,
 ) : MviViewModel<AuthUiState, AuthEvent>(
-    initialState = AuthUiState.Checking
+    initialState = AuthUiState.Checking,
+    errorReporter = errorReporter,
 ) {
 
     /**
@@ -109,7 +113,7 @@ class AuthViewModelMvi(
 
         execute(
             onSuccess = { value ->
-                val user = value as? com.bikemanager.domain.model.User
+                val user = value as? User
                 if (user != null) {
                     updateState { AuthUiState.Authenticated(user) }
                 }
@@ -120,86 +124,26 @@ class AuthViewModelMvi(
     }
 
     /**
-     * Sign in with Apple using the provided ID token.
+     * Sign in with Apple through the native flow (the platform authenticates with Firebase).
      *
-     * On success:
-     * - Updates state to Authenticated
-     * - Navigates to main screen (handled by UI)
-     *
-     * On failure:
-     * - Updates state to Error
-     * - Emits ShowError event
-     *
-     * @param idToken The Apple ID token
-     * @param nonce Optional nonce for additional security
+     * Signed in: state becomes Authenticated. Cancelled: back to NotAuthenticated, no error.
+     * Failure: state becomes Error and a ShowError event is emitted.
      */
-    fun signInWithApple(idToken: String, nonce: String? = null) {
-        if (idToken.isBlank()) {
-            updateState { AuthUiState.Error(ErrorMessages.AUTH_INVALID_CREDENTIALS) }
-            emitEvent(AuthEvent.ShowError(ErrorMessages.AUTH_INVALID_CREDENTIALS))
-            return
-        }
-
+    fun signInWithApple() {
         updateState { AuthUiState.Loading }
 
         execute(
             onSuccess = { value ->
-                val user = value as? com.bikemanager.domain.model.User
+                val user = value as? User
                 if (user != null) {
                     updateState { AuthUiState.Authenticated(user) }
-                }
-            }
-        ) {
-            signInWithAppleUseCase(idToken, nonce)
-        }
-    }
-
-    /**
-     * Handle Apple Sign In flow using Firebase Auth SDK directly.
-     *
-     * This method orchestrates the entire Apple Sign In process:
-     * 1. Creates native handler (iOS: Firebase iOS SDK, Android: Firebase Android SDK)
-     * 2. Triggers the sign-in flow (Firebase gère le nonce et l'authentification)
-     * 3. Handles the result (Success, Failure, Cancelled)
-     * 4. Refreshes auth state since Firebase has already authenticated the user
-     *
-     * Note: Firebase Auth SDK gère directement l'authentification, donc on n'a pas besoin
-     * d'appeler signInWithAppleUseCase. On rafraîchit juste l'état avec checkAuthState().
-     *
-     * @param onSuccess Callback when sign in completes successfully
-     * @param onError Callback when sign in fails with error message
-     */
-    fun handleAppleSignIn(
-        onSuccess: () -> Unit,
-        onError: (String) -> Unit
-    ) {
-        updateState { AuthUiState.Loading }
-
-        execute {
-            val handler = com.bikemanager.ui.auth.AppleSignInHandler()
-            val result = handler.signIn()
-
-            when (result) {
-                is com.bikemanager.ui.auth.AppleSignInResult.Success -> {
-                    Napier.d { "Apple Sign In handler success, Firebase has authenticated the user" }
-                    // Firebase a déjà authentifié l'utilisateur en interne
-                    // On rafraîchit juste l'état d'authentification
-                    checkAuthState()
-                    onSuccess()
-                }
-                is com.bikemanager.ui.auth.AppleSignInResult.Failure -> {
-                    Napier.e { "Apple Sign In handler failure: ${result.error}" }
-                    updateState { AuthUiState.Error(result.error) }
-                    onError(result.error)
-                }
-                com.bikemanager.ui.auth.AppleSignInResult.Cancelled -> {
+                } else {
                     Napier.d { "Apple Sign In cancelled by user" }
-                    // Ne pas afficher d'erreur, juste retourner à NotAuthenticated
                     updateState { AuthUiState.NotAuthenticated }
                 }
             }
-
-            com.bikemanager.domain.common.Result.Success(Unit)
+        ) {
+            signInWithAppleUseCase()
         }
     }
 

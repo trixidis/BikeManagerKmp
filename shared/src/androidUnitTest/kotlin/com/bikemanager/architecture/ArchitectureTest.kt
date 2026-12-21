@@ -1,6 +1,7 @@
 package com.bikemanager.architecture
 
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.ext.list.withPackage
 import com.lemonappdev.konsist.api.verify.assertFalse
 import com.lemonappdev.konsist.api.verify.assertTrue
@@ -11,6 +12,10 @@ import org.junit.Test
  *
  * Konsist lit les sources Kotlin, donc ces règles couvrent tous les source sets
  * de production du module (commonMain, androidMain, iosMain), pas seulement Android.
+ *
+ * Les références sont cherchées dans le **code** de chaque fichier (commentaires retirés),
+ * pas seulement dans ses imports : un nom complet comme `com.bikemanager.ui.Foo()` sans
+ * import est une dépendance comme une autre.
  *
  * Si une règle casse : ne l'assouplis pas, déplace le code dans la bonne couche.
  * Voir docs/ARCHITECTURE.md.
@@ -27,23 +32,70 @@ class ArchitectureTest {
                 .withPackage("$ROOT.$layer..")
                 .assertFalse(
                     testName = "layer $layer does not depend on $forbidden",
-                    additionalMessage = "La couche '$layer' ne peut dépendre que de $allowed.",
-                ) { file ->
-                    file.imports.any { import -> forbidden.any { import.name.startsWith("$ROOT.$it.") } }
-                }
+                    additionalMessage = "La couche '$layer' ne peut dépendre que de $allowed " +
+                        "(imports et noms complets compris).",
+                ) { file -> forbidden.any { file.references("$ROOT.$it.") } }
         }
     }
 
     @Test
     fun `domain does not use platform or framework APIs`() {
         production.files
-            .withPackage("com.bikemanager.domain..")
+            .withPackage("$ROOT.domain..")
             .assertFalse(
                 additionalMessage = "Le domain doit rester du Kotlin pur : déplace l'implémentation " +
                     "plateforme dans com.bikemanager.data et expose une interface dans le domain.",
-            ) { file ->
-                file.imports.any { import -> FORBIDDEN_IN_DOMAIN.any { import.name.startsWith(it) } }
-            }
+            ) { file -> FORBIDDEN_IN_DOMAIN.any { file.references(it) } }
+    }
+
+    @Test
+    fun `firebase is only used by the data layer and the composition root`() {
+        production.files
+            .filterNot { file -> FIREBASE_ALLOWED_IN.any { file.packagee?.name?.startsWith(it) == true } }
+            .assertFalse(
+                additionalMessage = "Firebase (Auth, Database, Crashlytics) ne sort pas de com.bikemanager.data : " +
+                    "expose un port dans le domain et implémente-le dans data.",
+            ) { file -> FIREBASE_PACKAGES.any { file.references(it) } }
+    }
+
+    @Test
+    fun `ui only uses domain models`() {
+        production.files
+            .withPackage("$ROOT.ui..")
+            .assertFalse(
+                additionalMessage = "La UI passe par un ViewModel : elle n'utilise du domain que " +
+                    "$ROOT.domain.model (pas de use case, repository ni port injecté).",
+            ) { file -> file.referencedDomainPackages().any { it !in DOMAIN_ALLOWED_IN_UI } }
+    }
+
+    @Test
+    fun `presentation only uses use cases, models and common types from the domain`() {
+        production.files
+            .withPackage("$ROOT.presentation..")
+            .assertFalse(
+                additionalMessage = "Un ViewModel n'appelle que des use cases : pas de repository ni de port " +
+                    "(InvoiceRepository, NotificationScheduler…). Ajoute un use case.",
+            ) { file -> file.referencedDomainPackages().any { it !in DOMAIN_ALLOWED_IN_PRESENTATION } }
+    }
+
+    @Test
+    fun `util does not depend on any layer`() {
+        production.files
+            .withPackage("$ROOT.util..")
+            .assertFalse(
+                additionalMessage = "util est un noyau partagé sans dépendance : rien de domain, data, " +
+                    "presentation ni ui. Ce qui en dépend appartient à une couche.",
+            ) { file -> LAYERS.any { file.references("$ROOT.$it.") } }
+    }
+
+    @Test
+    fun `viewmodels are not koin singletons`() {
+        production.files
+            .withPackage("$ROOT.di..")
+            .assertFalse(
+                additionalMessage = "Un ViewModel déclaré en single survit à l'écran et à la déconnexion : " +
+                    "déclare-le avec viewModel { } (ou factory).",
+            ) { file -> SINGLE_VIEWMODEL.containsMatchIn(file.code()) }
     }
 
     @Test
@@ -52,14 +104,14 @@ class ArchitectureTest {
             .filter { it.name.endsWith("Impl") }
             .assertTrue(
                 additionalMessage = "Une classe *Impl implémente un contrat du domain : elle va dans com.bikemanager.data.",
-            ) { it.resideInPackage("com.bikemanager.data..") }
+            ) { it.resideInPackage("$ROOT.data..") }
     }
 
     @Test
     fun `use cases live in the domain usecase package`() {
         production.classes()
             .filter { it.name.endsWith("UseCase") }
-            .assertTrue { it.resideInPackage("com.bikemanager.domain.usecase..") }
+            .assertTrue { it.resideInPackage("$ROOT.domain.usecase..") }
     }
 
     private companion object {
@@ -68,8 +120,8 @@ class ArchitectureTest {
         val LAYERS = setOf("domain", "data", "presentation", "ui")
 
         /**
-         * Dépendances autorisées entre couches. `util` (noyau partagé) et `di` (composition root)
-         * ne sont pas des couches et restent libres.
+         * Dépendances autorisées entre couches. `util` (noyau partagé, sans dépendance) et `di`
+         * (composition root) ne sont pas des couches.
          */
         val ALLOWED_LAYER_DEPENDENCIES = mapOf(
             "domain" to emptySet(),
@@ -78,6 +130,18 @@ class ArchitectureTest {
             "ui" to setOf("presentation", "domain"),
         )
 
+        val DOMAIN_ALLOWED_IN_UI = setOf("$ROOT.domain.model")
+
+        val DOMAIN_ALLOWED_IN_PRESENTATION = setOf(
+            "$ROOT.domain.model",
+            "$ROOT.domain.common",
+            "$ROOT.domain.usecase",
+        )
+
+        val FIREBASE_PACKAGES = listOf("dev.gitlive.firebase", "com.google.firebase")
+
+        val FIREBASE_ALLOWED_IN = listOf("$ROOT.data", "$ROOT.di")
+
         val FORBIDDEN_IN_DOMAIN = listOf(
             "android.",
             "androidx.",
@@ -85,9 +149,31 @@ class ArchitectureTest {
             "java.",
             "javax.",
             "dev.gitlive.",
+            "com.google.firebase.",
             "app.cash.sqldelight.",
             "org.jetbrains.compose.",
             "org.koin.",
         )
+
+        /** `single { FooViewModel(...) }` ou `single<FooViewModel> { ... }`. */
+        val SINGLE_VIEWMODEL = Regex("""\bsingle\s*(<\s*\w*ViewModel\w*\s*>\s*)?\{\s*\w*ViewModel\w*\s*\(""")
+
+        val DOMAIN_PACKAGE_REFERENCE = Regex("""\b${Regex.escape("$ROOT.domain.")}[a-z]+""")
+
+        val COMMENTS = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
+
+        /** Le code du fichier sans commentaires ni déclaration de package. */
+        fun KoFileDeclaration.code(): String =
+            text.replace(COMMENTS, "").lines().filterNot { it.trimStart().startsWith("package ") }.joinToString("\n")
+
+        /** Vrai si le code (imports compris, commentaires exclus) mentionne [prefix]. */
+        fun KoFileDeclaration.references(prefix: String): Boolean {
+            val escaped = Regex.escape(prefix)
+            return Regex("""(?<![\w.])$escaped""").containsMatchIn(code())
+        }
+
+        /** Les sous-packages du domain (`com.bikemanager.domain.xxx`) mentionnés dans le code. */
+        fun KoFileDeclaration.referencedDomainPackages(): Set<String> =
+            DOMAIN_PACKAGE_REFERENCE.findAll(code()).map { it.value }.toSet()
     }
 }

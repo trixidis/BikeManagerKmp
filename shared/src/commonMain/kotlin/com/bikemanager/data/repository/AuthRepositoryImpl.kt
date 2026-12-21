@@ -1,14 +1,13 @@
 package com.bikemanager.data.repository
 
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.User
 import com.bikemanager.domain.repository.AuthRepository
-import com.bikemanager.util.crash.CrashReporter
+import com.bikemanager.domain.common.ErrorReporter
 import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.auth.FirebaseUser
 import dev.gitlive.firebase.auth.GoogleAuthProvider
-import dev.gitlive.firebase.auth.OAuthProvider
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.database.database
 import io.github.aakira.napier.Napier
@@ -20,7 +19,10 @@ import kotlinx.coroutines.withTimeout
  * Common implementation of AuthRepository using GitLive Firebase SDK.
  * Works on both Android and iOS.
  */
-class AuthRepositoryImpl : AuthRepository {
+class AuthRepositoryImpl(
+    private val errorHandler: ErrorHandler,
+    private val errorReporter: ErrorReporter,
+) : AuthRepository {
 
     private val auth = Firebase.auth
 
@@ -35,53 +37,27 @@ class AuthRepositoryImpl : AuthRepository {
     }
 
     override suspend fun signInWithGoogle(idToken: String): Result<User> {
-        return ErrorHandler.catching("signing in with Google") {
+        return errorHandler.catching("signing in with Google") {
             Napier.d { "Signing in with Google credential" }
             val credential = GoogleAuthProvider.credential(idToken, null)
             val result = auth.signInWithCredential(credential)
             val user = result.user ?: throw Exception("Sign-in failed: no user returned")
             Napier.d { "Successfully signed in: ${user.uid}" }
-            CrashReporter.setUserId(user.uid)
-            user.toUser()
-        }
-    }
-
-    override suspend fun signInWithApple(idToken: String, nonce: String?): Result<User> {
-        return ErrorHandler.catching("signing in with Apple") {
-            Napier.d { "Signing in with Apple credential" }
-
-            val credential = if (nonce != null) {
-                OAuthProvider.credential(
-                    providerId = "apple.com",
-                    idToken = idToken,
-                    rawNonce = nonce
-                )
-            } else {
-                OAuthProvider.credential(
-                    providerId = "apple.com",
-                    idToken = idToken,
-                    rawNonce = null
-                )
-            }
-
-            val result = auth.signInWithCredential(credential)
-            val user = result.user ?: throw Exception("Sign-in failed: no user returned")
-            Napier.d { "Successfully signed in with Apple: ${user.uid}" }
-            CrashReporter.setUserId(user.uid)
+            errorReporter.setUserId(user.uid)
             user.toUser()
         }
     }
 
     override suspend fun signOut(): Result<Unit> {
-        return ErrorHandler.catching("signing out") {
+        return errorHandler.catching("signing out") {
             Napier.d { "Signing out" }
             auth.signOut()
-            CrashReporter.setUserId("")
+            errorReporter.setUserId("")
         }
     }
 
     override suspend fun deleteUserData(uid: String): Result<Unit> {
-        return ErrorHandler.catching("deleting user data") {
+        return errorHandler.catching("deleting user data") {
             withTimeout(15_000L) {
                 Napier.d { "Deleting all data for user: $uid" }
                 Firebase.database.reference("users").child(uid).removeValue()
@@ -91,7 +67,7 @@ class AuthRepositoryImpl : AuthRepository {
     }
 
     override suspend fun deleteAccount(): Result<Unit> {
-        return ErrorHandler.catching("deleting account") {
+        return errorHandler.catching("deleting account") {
             withTimeout(15_000L) {
                 Napier.d { "Deleting Firebase Auth account" }
                 val user = auth.currentUser ?: throw Exception("No authenticated user")

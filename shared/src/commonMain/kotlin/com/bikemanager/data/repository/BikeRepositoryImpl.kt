@@ -1,7 +1,7 @@
 package com.bikemanager.data.repository
 
 import com.bikemanager.domain.common.AppError
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
@@ -22,7 +22,8 @@ import kotlinx.coroutines.withTimeout
  * Uses Firebase Realtime Database with offline persistence.
  */
 class BikeRepositoryImpl(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val errorHandler: ErrorHandler,
 ) : BikeRepository {
 
     private val database = Firebase.database
@@ -78,7 +79,7 @@ class BikeRepositoryImpl(
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, "loading bikes"))
+                Result.Failure(errorHandler.handle(e, "loading bikes"))
             }
         }
     }
@@ -91,7 +92,7 @@ class BikeRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("getting bike by id") {
+        return errorHandler.catching("getting bike by id") {
             // Use first() instead of collect to get only the first emission and complete
             // Add timeout protection to prevent indefinite waits
             withTimeout(10_000L) { // 10 second timeout
@@ -114,7 +115,7 @@ class BikeRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("adding bike") {
+        return errorHandler.catching("adding bike") {
             withTimeout(10_000L) { // 10 second timeout
                 val newRef = ref.push()
                 val bikeData = mapOf(
@@ -147,7 +148,7 @@ class BikeRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("updating bike") {
+        return errorHandler.catching("updating bike") {
             withTimeout(10_000L) { // 10 second timeout
                 val bikeData = mapOf(
                     "nameBike" to bike.name,
@@ -167,7 +168,7 @@ class BikeRepositoryImpl(
             )
         }
 
-        return ErrorHandler.catching("deleting bike") {
+        return errorHandler.catching("deleting bike") {
             withTimeout(10_000L) { // 10 second timeout
                 ref.child(id).removeValue()
                 Napier.d { "Bike deleted: $id" }

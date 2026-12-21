@@ -2,19 +2,20 @@ package com.bikemanager.presentation.maintenances
 
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
-import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.Maintenance
-import com.bikemanager.domain.repository.BikeRepository
+import com.bikemanager.domain.usecase.bike.GetBikeUseCase
+import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddDoneMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.AddMaintenanceUseCase
+import com.bikemanager.domain.usecase.maintenance.AddTodoMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.DeleteMaintenanceUseCase
 import com.bikemanager.domain.usecase.maintenance.ExportMaintenanceHistoryUseCase
 import com.bikemanager.domain.usecase.maintenance.GetMaintenancesUseCase
 import com.bikemanager.domain.usecase.maintenance.MarkMaintenanceDoneUseCase
-import com.bikemanager.domain.usecase.notification.CancelMaintenanceReminderUseCase
-import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,30 +34,26 @@ import kotlinx.coroutines.launch
  *
  * CancellationException handling is guaranteed by base class.
  *
+ * Business rules (reminders, invoices, timestamps) live in the use cases: this ViewModel
+ * only maps intents to use cases and results to UI state and events.
+ *
  * @param bikeId The ID of the bike whose maintenances are managed
- * @param getMaintenancesUseCase Use case to observe maintenances stream
- * @param addMaintenanceUseCase Use case to add a maintenance
- * @param markMaintenanceDoneUseCase Use case to mark maintenance as done
- * @param deleteMaintenanceUseCase Use case to delete a maintenance
- * @param bikeRepository Repository to fetch current bike data
- * @param scheduleReminderUseCase Use case to schedule maintenance reminders
- * @param cancelReminderUseCase Use case to cancel maintenance reminders
- * @param exportMaintenanceHistoryUseCase Use case to export done maintenances to a shareable PDF
- * @param invoiceRepository Local invoice storage, cleaned up when a deletion is confirmed
  */
 class MaintenancesViewModelMvi(
     private val bikeId: String,
     private val getMaintenancesUseCase: GetMaintenancesUseCase,
-    private val addMaintenanceUseCase: AddMaintenanceUseCase,
+    private val getBikeUseCase: GetBikeUseCase,
+    private val addDoneMaintenanceUseCase: AddDoneMaintenanceUseCase,
+    private val addTodoMaintenanceUseCase: AddTodoMaintenanceUseCase,
+    private val restoreMaintenanceUseCase: AddMaintenanceUseCase,
     private val markMaintenanceDoneUseCase: MarkMaintenanceDoneUseCase,
     private val deleteMaintenanceUseCase: DeleteMaintenanceUseCase,
-    private val bikeRepository: BikeRepository,
-    private val scheduleReminderUseCase: ScheduleMaintenanceReminderUseCase,
-    private val cancelReminderUseCase: CancelMaintenanceReminderUseCase,
+    private val deleteInvoiceUseCase: DeleteInvoiceUseCase,
     private val exportMaintenanceHistoryUseCase: ExportMaintenanceHistoryUseCase,
-    private val invoiceRepository: InvoiceRepository
+    errorReporter: ErrorReporter,
 ) : MviViewModel<MaintenancesUiState, MaintenanceEvent>(
-    initialState = MaintenancesUiState.Loading
+    initialState = MaintenancesUiState.Loading,
+    errorReporter = errorReporter,
 ) {
 
     /**
@@ -101,18 +98,7 @@ class MaintenancesViewModelMvi(
      */
     fun addDoneMaintenance(name: String, value: Float) {
         if (name.isBlank() || value < 0) return
-
-        execute {
-            addMaintenanceUseCase(
-                Maintenance(
-                    name = name,
-                    value = value,
-                    date = com.bikemanager.util.currentTimeMillis(),
-                    isDone = true,
-                    bikeId = bikeId
-                )
-            )
-        }
+        execute { addDoneMaintenanceUseCase(bikeId, name, value) }
     }
 
     /**
@@ -133,49 +119,7 @@ class MaintenancesViewModelMvi(
      */
     fun addTodoMaintenance(name: String) {
         if (name.isBlank()) return
-
-        execute(
-            onSuccess = { result ->
-                // Schedule reminder notification for the newly created todo maintenance
-                val maintenanceId = result as? String
-                if (maintenanceId != null) {
-                    val bike = _currentBike.value
-                    if (bike != null) {
-                        viewModelScope.launch {
-                            scheduleReminderUseCase(
-                                maintenanceId = maintenanceId,
-                                maintenanceName = name,
-                                bikeId = bikeId,
-                                bikeName = bike.name,
-                                countingMethod = bike.countingMethod
-                            ).fold(
-                                onSuccess = {
-                                    Napier.d { "Notification planifiée pour la maintenance $maintenanceId" }
-                                },
-                                onFailure = { error ->
-                                    // Ne pas bloquer l'UI, juste logger
-                                    Napier.w { "Échec de planification de notification : ${error.message}" }
-                                }
-                            )
-                        }
-                    } else {
-                        Napier.w { "Bike non disponible, notification non planifiée" }
-                    }
-                } else {
-                    Napier.w { "ID de maintenance invalide, notification non planifiée" }
-                }
-            }
-        ) {
-            addMaintenanceUseCase(
-                Maintenance(
-                    name = name,
-                    value = -1f,
-                    date = 0,
-                    isDone = false,
-                    bikeId = bikeId
-                )
-            )
-        }
+        execute { addTodoMaintenanceUseCase(bikeId, name) }
     }
 
     /**
@@ -197,25 +141,7 @@ class MaintenancesViewModelMvi(
      */
     fun markMaintenanceDone(maintenanceId: String, value: Float) {
         if (value < 0) return
-
-        execute(
-            onSuccess = {
-                // Cancel reminder notification when maintenance is marked as done
-                viewModelScope.launch {
-                    cancelReminderUseCase(maintenanceId).fold(
-                        onSuccess = {
-                            Napier.d { "Notification annulée pour la maintenance $maintenanceId" }
-                        },
-                        onFailure = { error ->
-                            // Ne pas bloquer l'UI, juste logger
-                            Napier.w { "Échec d'annulation de notification : ${error.message}" }
-                        }
-                    )
-                }
-            }
-        ) {
-            markMaintenanceDoneUseCase(maintenanceId, bikeId, value)
-        }
+        execute { markMaintenanceDoneUseCase(maintenanceId, bikeId, value) }
     }
 
     /**
@@ -236,23 +162,7 @@ class MaintenancesViewModelMvi(
         deletedMaintenance = maintenance
 
         execute(
-            onSuccess = {
-                // Emit event for UI to show snackbar with undo option
-                emitEvent(MaintenanceEvent.ShowUndoSnackbar(maintenance))
-
-                // Cancel reminder notification when maintenance is deleted
-                viewModelScope.launch {
-                    cancelReminderUseCase(maintenance.id).fold(
-                        onSuccess = {
-                            Napier.d { "Notification annulée pour la maintenance supprimée ${maintenance.id}" }
-                        },
-                        onFailure = { error ->
-                            // Ne pas bloquer l'UI, juste logger
-                            Napier.w { "Échec d'annulation de notification : ${error.message}" }
-                        }
-                    )
-                }
-            }
+            onSuccess = { emitEvent(MaintenanceEvent.ShowUndoSnackbar(maintenance)) }
         ) {
             deleteMaintenanceUseCase(maintenance.id, bikeId)
         }
@@ -267,8 +177,7 @@ class MaintenancesViewModelMvi(
      * On success: UI updates automatically via Flow
      * On failure: Emits ShowError event
      *
-     * Note: Ne re-planifie PAS de notification - la notification originale persiste.
-     * C'est le comportement souhaité car elle était déjà planifiée.
+     * Note : le rappel annulé à la suppression n'est pas re-planifié (comportement existant).
      */
     fun undoDelete() {
         val maintenance = deletedMaintenance ?: return
@@ -276,7 +185,7 @@ class MaintenancesViewModelMvi(
 
         execute {
             // Pass maintenance with original ID - repository will use it instead of generating new one
-            addMaintenanceUseCase(maintenance)
+            restoreMaintenanceUseCase(maintenance)
         }
     }
 
@@ -287,7 +196,7 @@ class MaintenancesViewModelMvi(
     fun onDeletionConfirmed(maintenance: Maintenance) {
         if (deletedMaintenance?.id == maintenance.id) deletedMaintenance = null
         viewModelScope.launch {
-            invoiceRepository.deleteInvoice(maintenance.id).fold(
+            deleteInvoiceUseCase(maintenance.id).fold(
                 onSuccess = {},
                 onFailure = { error -> Napier.w { "Échec de suppression de la facture : ${error.message}" } }
             )
@@ -360,7 +269,7 @@ class MaintenancesViewModelMvi(
      */
     private fun observeBike() {
         viewModelScope.launch {
-            val result = bikeRepository.getBikeById(bikeId)
+            val result = getBikeUseCase(bikeId)
             result.fold(
                 onSuccess = { bike ->
                     if (bike != null) {

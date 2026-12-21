@@ -1,14 +1,18 @@
-package com.bikemanager.domain.common
+package com.bikemanager.data.error
 
-import com.bikemanager.util.crash.CrashReporter
+import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
+import com.bikemanager.domain.common.Result
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
 
 /**
- * Utility for converting exceptions to domain-specific AppError types.
- * Provides centralized exception mapping with proper logging via Napier.
+ * Converts exceptions from the data sources (Firebase, files, platform APIs) to [AppError].
+ * Logs them with Napier and reports the unexpected ones through [reporter].
+ *
+ * Lives in the data layer: the mapping relies on infrastructure exception names and messages.
  */
-object ErrorHandler {
+class ErrorHandler(private val reporter: ErrorReporter) {
 
     /**
      * Converts a Throwable to an AppError, mapping specific exception types
@@ -57,10 +61,10 @@ object ErrorHandler {
             )
         }
 
-        // Report unexpected/technical failures to Crashlytics as non-fatals.
+        // Report unexpected/technical failures as non-fatals.
         // ValidationError is expected user input and isn't reported.
         if (appError !is AppError.ValidationError) {
-            CrashReporter.recordException(throwable, context)
+            reporter.recordException(throwable, context)
         }
 
         return appError

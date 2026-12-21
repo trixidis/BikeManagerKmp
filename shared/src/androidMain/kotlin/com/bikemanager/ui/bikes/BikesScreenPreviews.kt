@@ -29,8 +29,7 @@ internal val previewBikeTotals = mapOf(
 internal fun BikesListPreviewContent(darkTheme: Boolean) {
     BikeManagerTheme(darkTheme = darkTheme) {
         BikesScreen(
-            uiState = BikesUiState.Success(previewBikes),
-            bikeTotals = previewBikeTotals,
+            uiState = BikesUiState.Success(previewBikes, previewBikeTotals),
             onAddBikeClick = {},
             onBikeClick = {},
             onEditBikeClick = {},

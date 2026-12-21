@@ -18,3 +18,11 @@ data class Maintenance(
     val isDone: Boolean = false,
     val bikeId: String
 )
+
+/**
+ * Current usage of a bike (km or hours), deduced from its maintenances:
+ * the highest value recorded on a done maintenance, or 0 when none is done.
+ * Maintenances to do are ignored (their value is not set, -1).
+ */
+fun List<Maintenance>.currentUsage(): Float =
+    filter { it.isDone }.maxOfOrNull { it.value }?.coerceAtLeast(0f) ?: 0f

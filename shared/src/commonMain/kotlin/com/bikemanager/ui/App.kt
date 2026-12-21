@@ -10,11 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.compose.rememberNavController
 import com.bikemanager.presentation.auth.AuthUiState
 import com.bikemanager.presentation.auth.AuthViewModelMvi
-import com.bikemanager.presentation.bikes.BikesViewModelMvi
 import com.bikemanager.ui.navigation.BikeManagerNavGraph
 import com.bikemanager.ui.navigation.Route
 import com.bikemanager.ui.theme.BikeManagerTheme
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Main entry point for the BikeManager app UI.
@@ -24,12 +23,12 @@ import org.koin.compose.koinInject
  */
 @Composable
 fun App(deepLinkRoute: Route? = null) {
-    val authViewModel: AuthViewModelMvi = koinInject()
-    val bikesViewModel: BikesViewModelMvi = koinInject()
+    // Session ViewModel: one instance for the whole app, shared with the screens that need it.
+    // Screen ViewModels are scoped to their navigation entry (see BikeManagerNavGraph).
+    val authViewModel: AuthViewModelMvi = koinViewModel()
     val authState by authViewModel.uiState.collectAsState()
     val navController = rememberNavController()
     var lastNavigatedDeepLink by remember { mutableStateOf<Route?>(null) }
-    var previousAuthState by remember { mutableStateOf<AuthUiState?>(null) }
 
     BikeManagerTheme {
         // Determine start destination based on auth state
@@ -40,20 +39,14 @@ fun App(deepLinkRoute: Route? = null) {
 
         BikeManagerNavGraph(
             navController = navController,
-            startDestination = startDestination
+            startDestination = startDestination,
+            authViewModel = authViewModel
         )
 
         // Handle auth state changes for navigation
         LaunchedEffect(authState, deepLinkRoute) {
             when (authState) {
                 is AuthUiState.Authenticated -> {
-                    // Reload bikes when transitioning from any non-authenticated state to authenticated
-                    // (covers NotAuthenticated, Error, Loading, and Checking after sign-out/sign-in
-                    // or account deletion/re-creation via Apple Sign-In)
-                    if (previousAuthState != null && previousAuthState !is AuthUiState.Authenticated) {
-                        bikesViewModel.reload()
-                    }
-
                     val currentRoute = navController.currentDestination?.route
 
                     // Navigate to deep link if provided and different from last navigated
@@ -84,8 +77,6 @@ fun App(deepLinkRoute: Route? = null) {
                     // Loading/Checking states - do nothing
                 }
             }
-
-            previousAuthState = authState
         }
     }
 }

@@ -6,8 +6,12 @@ import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.usecase.bike.AddBikeUseCase
 import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikesUseCase
+import com.bikemanager.domain.usecase.bike.GetBikesWithUsageUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.fake.FakeBikeRepository
+import com.bikemanager.fake.FakeErrorReporter
+import com.bikemanager.fake.FakeInvoiceRepository
+import com.bikemanager.fake.FakeNotificationScheduler
 import com.bikemanager.fake.FakeMaintenanceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +44,7 @@ class BikesViewModelTest {
         getBikesUseCase = GetBikesUseCase(bikeRepository)
         addBikeUseCase = AddBikeUseCase(bikeRepository)
         updateBikeUseCase = UpdateBikeUseCase(bikeRepository)
-        deleteBikeUseCase = DeleteBikeUseCase(bikeRepository, maintenanceRepository)
+        deleteBikeUseCase = DeleteBikeUseCase(bikeRepository, maintenanceRepository, FakeInvoiceRepository(), FakeNotificationScheduler())
     }
 
     @AfterTest
@@ -50,7 +54,7 @@ class BikesViewModelTest {
 
     @Test
     fun `initial state is Loading then Empty when no bikes`() = runTest {
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             // Initial Loading state
@@ -69,7 +73,7 @@ class BikesViewModelTest {
         val bikes = listOf(Bike(id = "bike1", name = "Test Bike"))
         bikeRepository.setBikes(bikes)
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             // Initial Loading state
@@ -88,7 +92,7 @@ class BikesViewModelTest {
 
     @Test
     fun `addBike adds bike to repository and emits BikeAdded event`() = runTest {
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -108,7 +112,7 @@ class BikesViewModelTest {
 
     @Test
     fun `addBike with blank name does nothing`() = runTest {
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.addBike("")
@@ -120,7 +124,7 @@ class BikesViewModelTest {
 
     @Test
     fun `addBike with whitespace only does nothing`() = runTest {
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.addBike("   ")
@@ -135,7 +139,7 @@ class BikesViewModelTest {
         val initialBike = Bike(id = "bike1", name = "Old Name")
         bikeRepository.setBikes(listOf(initialBike))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         val updatedBike = initialBike.copy(name = "New Name")
@@ -151,7 +155,7 @@ class BikesViewModelTest {
         val initialBike = Bike(id = "bike1", name = "Old Name")
         bikeRepository.setBikes(listOf(initialBike))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.updateBikeName("bike1", "New Name")
@@ -166,7 +170,7 @@ class BikesViewModelTest {
         val initialBike = Bike(id = "bike1", name = "Bike", countingMethod = CountingMethod.KM)
         bikeRepository.setBikes(listOf(initialBike))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.updateBikeCountingMethod("bike1", CountingMethod.HOURS)
@@ -181,7 +185,7 @@ class BikesViewModelTest {
         val initialBike = Bike(id = "bike1", name = "Original Name")
         bikeRepository.setBikes(listOf(initialBike))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.updateBikeName("nonexistent", "New Name")
@@ -195,7 +199,7 @@ class BikesViewModelTest {
     fun `observeBikes with database error shows French error message in state`() = runTest {
         bikeRepository.setGetAllFails(true, com.bikemanager.domain.common.AppError.DatabaseError("Database failed"))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             // Initial Loading state
@@ -214,7 +218,7 @@ class BikesViewModelTest {
     fun `addBike with database error emits ShowError event with French message`() = runTest {
         bikeRepository.setAddFails(true, com.bikemanager.domain.common.AppError.DatabaseError("Add failed"))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -235,7 +239,7 @@ class BikesViewModelTest {
         bikeRepository.setBikes(listOf(initialBike))
         bikeRepository.setUpdateFails(true, com.bikemanager.domain.common.AppError.DatabaseError("Update failed"))
 
-        val viewModel = BikesViewModelMvi(getBikesUseCase, addBikeUseCase, updateBikeUseCase, deleteBikeUseCase)
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -249,5 +253,22 @@ class BikesViewModelTest {
 
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `success state carries the current usage of each bike`() = runTest {
+        bikeRepository.setBikes(listOf(Bike(id = "b1", name = "MT-07")))
+        maintenanceRepository.setMaintenances(
+            listOf(
+                com.bikemanager.domain.model.Maintenance(id = "m1", name = "Vidange", value = 12_000f, isDone = true, bikeId = "b1"),
+                com.bikemanager.domain.model.Maintenance(id = "m2", name = "Pneus", bikeId = "b1")
+            )
+        )
+        val viewModel = BikesViewModelMvi(GetBikesWithUsageUseCase(getBikesUseCase, maintenanceRepository), addBikeUseCase, updateBikeUseCase, deleteBikeUseCase, FakeErrorReporter())
+
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value as BikesUiState.Success
+        assertEquals(mapOf("b1" to 12_000f), state.totals)
     }
 }
