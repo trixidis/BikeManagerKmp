@@ -2,6 +2,7 @@ package com.bikemanager.presentation.bikes
 
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.Bike
@@ -39,9 +40,11 @@ class BikesViewModelMvi(
     private val getBikesUseCase: GetBikesUseCase,
     private val addBikeUseCase: AddBikeUseCase,
     private val updateBikeUseCase: UpdateBikeUseCase,
-    private val deleteBikeUseCase: DeleteBikeUseCase
+    private val deleteBikeUseCase: DeleteBikeUseCase,
+    errorReporter: ErrorReporter,
 ) : MviViewModel<BikesUiState, BikeEvent>(
-    initialState = BikesUiState.Loading
+    initialState = BikesUiState.Loading,
+    errorReporter = errorReporter,
 ) {
 
     /**

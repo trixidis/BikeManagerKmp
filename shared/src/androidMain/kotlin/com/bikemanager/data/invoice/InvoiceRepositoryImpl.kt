@@ -6,7 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.bikemanager.domain.common.AppError
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.invoice.toInvoiceDirName
@@ -20,7 +20,8 @@ import java.io.File
  * `filesDir/invoices/{maintenanceId}/page_000.jpg`, `page_001.jpg`, ...
  */
 class InvoiceRepositoryImpl(
-    private val context: Context
+    private val context: Context,
+    private val errorHandler: ErrorHandler,
 ) : InvoiceRepository {
 
     private val rootDir: File get() = File(context.filesDir, "invoices")
@@ -94,7 +95,7 @@ class InvoiceRepositoryImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, operation))
+                Result.Failure(errorHandler.handle(e, operation))
             }
         }
 

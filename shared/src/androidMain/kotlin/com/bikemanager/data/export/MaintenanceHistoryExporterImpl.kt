@@ -8,7 +8,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
@@ -25,14 +25,15 @@ import java.util.Locale
  * et l'expose via FileProvider dans le sélecteur de partage natif.
  */
 class MaintenanceHistoryExporterImpl(
-    private val context: Context
+    private val context: Context,
+    private val errorHandler: ErrorHandler,
 ) : MaintenanceHistoryExporter {
 
     override suspend fun exportAndShare(
         bikeName: String,
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
-    ): Result<Unit> = ErrorHandler.catching("export de l'historique d'entretiens en PDF") {
+    ): Result<Unit> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
         val file = withContext(Dispatchers.IO) {
             generatePdf(bikeName, countingMethod, maintenances)
         }

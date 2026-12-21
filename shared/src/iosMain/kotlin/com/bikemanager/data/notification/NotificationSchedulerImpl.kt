@@ -3,7 +3,7 @@ package com.bikemanager.data.notification
 import bikemanager.shared.generated.resources.Res
 import bikemanager.shared.generated.resources.reminder_notification_body
 import bikemanager.shared.generated.resources.reminder_notification_title
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.notification.MaintenanceReminder
 import com.bikemanager.domain.notification.NotificationScheduler
 import io.github.aakira.napier.Napier
@@ -21,7 +21,9 @@ import com.bikemanager.domain.common.Result as DomainResult
  * Implémentation iOS de [NotificationScheduler] utilisant UNUserNotificationCenter.
  * Les clés de userInfo sont lues par `iosApp/NotificationDelegate.swift`.
  */
-class NotificationSchedulerImpl : NotificationScheduler {
+class NotificationSchedulerImpl(
+    private val errorHandler: ErrorHandler,
+) : NotificationScheduler {
 
     private val notificationCenter = UNUserNotificationCenter.currentNotificationCenter()
 
@@ -67,7 +69,7 @@ class NotificationSchedulerImpl : NotificationScheduler {
             notificationCenter.addNotificationRequest(request) { error: NSError? ->
                 if (error != null) {
                     Napier.e { "Erreur lors de la planification du rappel : ${error.localizedDescription}" }
-                    continuation.resume(DomainResult.Failure(ErrorHandler.handle(Exception(error.localizedDescription))))
+                    continuation.resume(DomainResult.Failure(errorHandler.handle(Exception(error.localizedDescription))))
                 } else {
                     Napier.d { "Rappel planifié : ${reminder.maintenanceId}, délai : $delay" }
                     continuation.resume(DomainResult.Success(Unit))
@@ -78,7 +80,7 @@ class NotificationSchedulerImpl : NotificationScheduler {
         throw e
     } catch (e: Exception) {
         Napier.e("Erreur lors de la planification du rappel", e)
-        DomainResult.Failure(ErrorHandler.handle(e))
+        DomainResult.Failure(errorHandler.handle(e))
     }
 
     override suspend fun cancelReminder(notificationId: String): DomainResult<Unit> = try {
@@ -89,7 +91,7 @@ class NotificationSchedulerImpl : NotificationScheduler {
         throw e
     } catch (e: Exception) {
         Napier.e("Erreur lors de l'annulation de la notification", e)
-        DomainResult.Failure(ErrorHandler.handle(e))
+        DomainResult.Failure(errorHandler.handle(e))
     }
 
     override suspend fun cancelAllReminders(): DomainResult<Unit> = try {
@@ -100,7 +102,7 @@ class NotificationSchedulerImpl : NotificationScheduler {
         throw e
     } catch (e: Exception) {
         Napier.e("Erreur lors de l'annulation des notifications", e)
-        DomainResult.Failure(ErrorHandler.handle(e))
+        DomainResult.Failure(errorHandler.handle(e))
     }
 
     /**

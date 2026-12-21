@@ -5,6 +5,7 @@ import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
 import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
+import com.bikemanager.fake.FakeErrorReporter
 import com.bikemanager.fake.FakeInvoiceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +47,8 @@ class MaintenanceDetailViewModelTest {
         getInvoicePagesUseCase = GetInvoicePagesUseCase(repository),
         saveInvoiceUseCase = SaveInvoiceUseCase(repository),
         deleteInvoiceUseCase = DeleteInvoiceUseCase(repository),
-        shareInvoiceUseCase = ShareInvoiceUseCase(repository)
+        shareInvoiceUseCase = ShareInvoiceUseCase(repository),
+        errorReporter = FakeErrorReporter()
     )
 
     @Test

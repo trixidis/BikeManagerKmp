@@ -3,7 +3,7 @@
 package com.bikemanager.data.export
 
 import com.bikemanager.domain.export.MaintenanceHistoryExporter
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
@@ -38,13 +38,15 @@ import platform.UIKit.popoverPresentationController
  * Implémentation iOS : génère le PDF avec UIGraphicsPDFRenderer
  * et le partage via UIActivityViewController (share sheet natif).
  */
-class MaintenanceHistoryExporterImpl : MaintenanceHistoryExporter {
+class MaintenanceHistoryExporterImpl(
+    private val errorHandler: ErrorHandler,
+) : MaintenanceHistoryExporter {
 
     override suspend fun exportAndShare(
         bikeName: String,
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
-    ): Result<Unit> = ErrorHandler.catching("export de l'historique d'entretiens en PDF") {
+    ): Result<Unit> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
         val fileURL = generatePdf(bikeName, countingMethod, maintenances)
         shareFile(fileURL)
     }

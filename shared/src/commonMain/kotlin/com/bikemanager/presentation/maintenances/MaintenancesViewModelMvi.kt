@@ -2,6 +2,7 @@ package com.bikemanager.presentation.maintenances
 
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.Bike
@@ -48,9 +49,11 @@ class MaintenancesViewModelMvi(
     private val markMaintenanceDoneUseCase: MarkMaintenanceDoneUseCase,
     private val deleteMaintenanceUseCase: DeleteMaintenanceUseCase,
     private val deleteInvoiceUseCase: DeleteInvoiceUseCase,
-    private val exportMaintenanceHistoryUseCase: ExportMaintenanceHistoryUseCase
+    private val exportMaintenanceHistoryUseCase: ExportMaintenanceHistoryUseCase,
+    errorReporter: ErrorReporter,
 ) : MviViewModel<MaintenancesUiState, MaintenanceEvent>(
-    initialState = MaintenancesUiState.Loading
+    initialState = MaintenancesUiState.Loading,
+    errorReporter = errorReporter,
 ) {
 
     /**

@@ -43,7 +43,7 @@ AppError          AppError          French String
 ```
 
 Each layer handles errors appropriately:
-- **Repository**: Wraps operations in `Result`, uses `ErrorHandler.catching()`
+- **Repository**: Wraps operations in `Result`, uses `errorHandler.catching()`
 - **Use Case**: Validates inputs, propagates `Result` from repository
 - **ViewModel**: Converts `AppError` to user-friendly messages via `ErrorMessages`
 - **UI**: Displays error messages to users
@@ -69,11 +69,6 @@ val result = Result.Success("data")
 
 // Failure
 val result = Result.Failure(AppError.NetworkError("Connection failed"))
-
-// From exceptions
-val result = runCatching {
-    riskyOperation()
-}
 
 // From nullable values
 val result = nullableValue.toResult {
@@ -176,19 +171,26 @@ sealed class AppError(message: String, cause: Throwable? = null) : Throwable(mes
 
 ## ErrorHandler
 
-Utility for converting exceptions to `AppError` with automatic logging.
+`com.bikemanager.data.error.ErrorHandler` converts exceptions to `AppError`, logs them with Napier
+and reports the unexpected ones (everything but `ValidationError`) through the `ErrorReporter` port.
+
+It lives in the **data** layer (the mapping relies on Firebase and platform exception names) and is
+**injected** (`single { ErrorHandler(get()) }`) into repositories and platform implementations:
+there is no global object. `ErrorReporter` (`domain.common`) is implemented by
+`CrashlyticsErrorReporter` in `data.error`; `MviViewModel` receives it too, to report unexpected
+exceptions. In tests, use `FakeErrorReporter`.
 
 ### Basic Usage
 
 ```kotlin
 // Convert an exception to AppError
-val appError = ErrorHandler.handle(
+val appError = errorHandler.handle(
     throwable = exception,
     context = "signing in"  // Optional context for logging
 )
 
 // Wrap suspending operations
-val result = ErrorHandler.catching("adding bike") {
+val result = errorHandler.catching("adding bike") {
     repository.addBike(bike)
 }
 ```
@@ -252,7 +254,7 @@ ErrorMessages.DATABASE_SAVE_FAILED
 
 ### Repository Layer
 
-Repositories use `ErrorHandler.catching()` to wrap operations and return `Result<T>`.
+Repositories use `errorHandler.catching()` to wrap operations and return `Result<T>`.
 
 ```kotlin
 class BikeRepositoryImpl : BikeRepository {
@@ -265,7 +267,7 @@ class BikeRepositoryImpl : BikeRepository {
             )
         }
 
-        return ErrorHandler.catching("adding bike") {
+        return errorHandler.catching("adding bike") {
             val newRef = ref.push()
             val bikeData = mapOf(
                 "nameBike" to bike.name,
@@ -294,7 +296,7 @@ class BikeRepositoryImpl : BikeRepository {
                 val bikes = snapshot.children.mapNotNull { /* parse bike */ }
                 Result.Success(bikes)
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, "loading bikes"))
+                Result.Failure(errorHandler.handle(e, "loading bikes"))
             }
         }
     }
@@ -303,8 +305,8 @@ class BikeRepositoryImpl : BikeRepository {
 
 **Key Points:**
 - Return `Result<T>` instead of throwing exceptions
-- Use `ErrorHandler.catching()` for suspending operations
-- Use `ErrorHandler.handle()` for exception mapping in flows
+- Use `errorHandler.catching()` for suspending operations
+- Use `errorHandler.handle()` for exception mapping in flows
 - Return explicit `AppError` for known error conditions
 - Add context strings for better logging
 
@@ -364,7 +366,7 @@ class BikesViewModel(
                     val appError = if (error is AppError) {
                         error
                     } else {
-                        ErrorHandler.handle(error, "adding bike")
+                        errorHandler.handle(error, "adding bike")
                     }
                     _uiState.value = BikesUiState.Error(
                         ErrorMessages.getMessage(appError)
@@ -383,7 +385,7 @@ class BikesViewModel(
                     val appError = if (throwable is AppError) {
                         throwable
                     } else {
-                        ErrorHandler.handle(throwable, "observing bikes")
+                        errorHandler.handle(throwable, "observing bikes")
                     }
                     _uiState.value = BikesUiState.Error(
                         ErrorMessages.getMessage(appError)
@@ -402,7 +404,7 @@ class BikesViewModel(
                             val appError = if (error is AppError) {
                                 error
                             } else {
-                                ErrorHandler.handle(error, "loading bikes")
+                                errorHandler.handle(error, "loading bikes")
                             }
                             _uiState.value = BikesUiState.Error(
                                 ErrorMessages.getMessage(appError)
@@ -417,7 +419,7 @@ class BikesViewModel(
 
 **Key Points:**
 - Use `result.fold()` to handle success and failure cases
-- Convert non-AppError exceptions using `ErrorHandler.handle()`
+- Convert non-AppError exceptions using `errorHandler.handle()`
 - Use `ErrorMessages.getMessage()` to get French error messages
 - Update UI state with error messages
 - Use `.catch {}` for Flow exception handling
@@ -499,7 +501,7 @@ const val PERMISSION_ERROR = "Permissions insuffisantes."
 @Test
 fun `handle converts permission exception to PermissionError`() {
     val exception = Exception("Permission denied: CAMERA")
-    val error = ErrorHandler.handle(exception)
+    val error = errorHandler.handle(exception)
 
     assertTrue(error is AppError.PermissionError)
     assertEquals("CAMERA", (error as AppError.PermissionError).requiredPermission)
@@ -594,7 +596,7 @@ class FakeBikeRepository : BikeRepository {
 @Test
 fun `handle converts network exception to NetworkError`() {
     val exception = Exception("Connection timeout")
-    val error = ErrorHandler.handle(exception, "testing")
+    val error = errorHandler.handle(exception, "testing")
 
     assertTrue(error is AppError.NetworkError)
     assertEquals("Connection timeout", (error as AppError.NetworkError).errorMessage)
@@ -602,7 +604,7 @@ fun `handle converts network exception to NetworkError`() {
 
 @Test
 fun `catching returns Success when operation succeeds`() = runTest {
-    val result = ErrorHandler.catching("test") {
+    val result = errorHandler.catching("test") {
         "success"
     }
 
@@ -612,7 +614,7 @@ fun `catching returns Success when operation succeeds`() = runTest {
 
 @Test
 fun `catching returns Failure when operation throws`() = runTest {
-    val result = ErrorHandler.catching("test") {
+    val result = errorHandler.catching("test") {
         throw Exception("Network error")
     }
 
@@ -631,9 +633,9 @@ fun `catching returns Failure when operation throws`() = runTest {
    suspend fun addBike(bike: Bike): Result<String>
    ```
 
-2. **Use ErrorHandler.catching() for suspending operations**
+2. **Use errorHandler.catching() for suspending operations**
    ```kotlin
-   return ErrorHandler.catching("adding bike") {
+   return errorHandler.catching("adding bike") {
        database.addBike(bike)
    }
    ```
@@ -652,7 +654,7 @@ fun `catching returns Failure when operation throws`() = runTest {
 
 5. **Add context to error handling**
    ```kotlin
-   ErrorHandler.catching("updating user profile") { /* ... */ }
+   errorHandler.catching("updating user profile") { /* ... */ }
    ```
 
 6. **Log errors with Napier**
@@ -665,7 +667,7 @@ fun `catching returns Failure when operation throws`() = runTest {
    val appError = if (error is AppError) {
        error
    } else {
-       ErrorHandler.handle(error, "context")
+       errorHandler.handle(error, "context")
    }
    ```
 
@@ -691,7 +693,7 @@ fun `catching returns Failure when operation throws`() = runTest {
        try {
            return repository.addBike(bike)
        } catch (e: Exception) {
-           return Result.Failure(ErrorHandler.handle(e))
+           return Result.Failure(errorHandler.handle(e))
        }
    }
 
@@ -767,7 +769,7 @@ getBikesUseCase()
         val appError = if (throwable is AppError) {
             throwable
         } else {
-            ErrorHandler.handle(throwable, "observing bikes")
+            errorHandler.handle(throwable, "observing bikes")
         }
         _uiState.value = BikesUiState.Error(
             ErrorMessages.getMessage(appError)
@@ -806,7 +808,7 @@ In Kotlin coroutines, `CancellationException` is a special exception that signal
 
 ### Implementation
 
-Our error handling utilities (`ErrorHandler.catching()` and `runCatching()`) properly handle `CancellationException`:
+Our error handling utilities (`errorHandler.catching()`) properly handle `CancellationException`:
 
 ```kotlin
 suspend fun <T> catching(context: String? = null, block: suspend () -> T): Result<T> {
@@ -854,20 +856,13 @@ try {
 
 ### Testing CancellationException
 
-When testing functions that handle `CancellationException`, use fully qualified names to avoid conflicts with Kotlin's stdlib `runCatching`:
-
 ```kotlin
 @Test
-fun `test cancellation exception is re-thrown`() = runTest {
-    var exceptionThrown = false
-    try {
-        com.bikemanager.domain.common.runCatching<Unit> {
-            throw CancellationException("Cancelled")
-        }
-    } catch (e: CancellationException) {
-        exceptionThrown = true
+fun `catching re-throws CancellationException`() = runTest {
+    val errorHandler = ErrorHandler(FakeErrorReporter())
+    assertFailsWith<CancellationException> {
+        errorHandler.catching { throw CancellationException("Cancelled") }
     }
-    assertTrue(exceptionThrown)
 }
 ```
 

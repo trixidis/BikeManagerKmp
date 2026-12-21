@@ -22,10 +22,10 @@ import org.koin.dsl.module
  */
 actual val platformModule: Module = module {
     single { ReminderSettings.forBuild(isDebugBuild = get<Context>().isDebuggable()) }
-    single<NotificationScheduler> { NotificationSchedulerImpl(get()) }
+    single<NotificationScheduler> { NotificationSchedulerImpl(get(), get()) }
     single { MaintenanceReminderNotifier(get()) }
-    single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl(get()) }
-    single<InvoiceRepository> { InvoiceRepositoryImpl(get()) }
+    single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl(get(), get()) }
+    single<InvoiceRepository> { InvoiceRepositoryImpl(get(), get()) }
     // createdAtStart : doit suivre les Activities dès la première
     single(createdAtStart = true) { CurrentActivityHolder(get<Context>().applicationContext as Application) }
     single<AppleSignInGateway> { AppleSignInGatewayImpl(get()) }

@@ -1,6 +1,7 @@
 package com.bikemanager.presentation.auth
 
 import com.bikemanager.domain.common.AppError
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.common.fold
@@ -37,9 +38,11 @@ class AuthViewModelMvi(
     private val signInUseCase: SignInUseCase,
     private val signInWithAppleUseCase: SignInWithAppleUseCase,
     private val signOutUseCase: SignOutUseCase,
-    private val deleteAccountUseCase: DeleteAccountUseCase
+    private val deleteAccountUseCase: DeleteAccountUseCase,
+    errorReporter: ErrorReporter,
 ) : MviViewModel<AuthUiState, AuthEvent>(
-    initialState = AuthUiState.Checking
+    initialState = AuthUiState.Checking,
+    errorReporter = errorReporter,
 ) {
 
     /**

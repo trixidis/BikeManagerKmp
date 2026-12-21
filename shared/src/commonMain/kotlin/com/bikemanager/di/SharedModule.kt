@@ -16,7 +16,10 @@ import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikesUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
+import com.bikemanager.data.error.CrashlyticsErrorReporter
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.data.time.SystemClock
+import com.bikemanager.domain.common.ErrorReporter
 import com.bikemanager.domain.common.Clock
 import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
@@ -48,9 +51,13 @@ val sharedModule: Module = module {
     includes(platformModule)
 
     // Repositories (Firebase with offline persistence)
-    single<AuthRepository> { AuthRepositoryImpl() }
-    single<BikeRepository> { BikeRepositoryImpl(get()) }
-    single<MaintenanceRepository> { MaintenanceRepositoryImpl(get()) }
+    // Error handling and reporting (Crashlytics)
+    single<ErrorReporter> { CrashlyticsErrorReporter() }
+    single { ErrorHandler(get()) }
+
+    single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
+    single<BikeRepository> { BikeRepositoryImpl(get(), get()) }
+    single<MaintenanceRepository> { MaintenanceRepositoryImpl(get(), get()) }
     single<Clock> { SystemClock }
 
     // Bike Use Cases
@@ -88,8 +95,8 @@ val sharedModule: Module = module {
     factory { ShareInvoiceUseCase(get()) }
 
     // ViewModels (MVI Pattern)
-    single { AuthViewModelMvi(get(), get(), get(), get(), get()) }
-    single { BikesViewModelMvi(get(), get(), get(), get()) }
+    single { AuthViewModelMvi(get(), get(), get(), get(), get(), get()) }
+    single { BikesViewModelMvi(get(), get(), get(), get(), get()) }
     factory { (bikeId: String) ->
         MaintenancesViewModelMvi(
             bikeId = bikeId,
@@ -101,7 +108,8 @@ val sharedModule: Module = module {
             markMaintenanceDoneUseCase = get(),
             deleteMaintenanceUseCase = get(),
             deleteInvoiceUseCase = get(),
-            exportMaintenanceHistoryUseCase = get()
+            exportMaintenanceHistoryUseCase = get(),
+            errorReporter = get()
         )
     }
     factory { (maintenanceId: String) ->
@@ -110,7 +118,8 @@ val sharedModule: Module = module {
             getInvoicePagesUseCase = get(),
             saveInvoiceUseCase = get(),
             deleteInvoiceUseCase = get(),
-            shareInvoiceUseCase = get()
+            shareInvoiceUseCase = get(),
+            errorReporter = get()
         )
     }
 }

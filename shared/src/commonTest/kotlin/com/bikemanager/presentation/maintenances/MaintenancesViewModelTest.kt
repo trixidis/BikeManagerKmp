@@ -18,6 +18,7 @@ import com.bikemanager.domain.usecase.maintenance.MarkMaintenanceDoneUseCase
 import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
 import com.bikemanager.fake.FakeBikeRepository
 import com.bikemanager.fake.FakeClock
+import com.bikemanager.fake.FakeErrorReporter
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeMaintenanceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
@@ -82,7 +83,8 @@ class MaintenancesViewModelTest {
             markMaintenanceDoneUseCase = markMaintenanceDoneUseCase,
             deleteMaintenanceUseCase = deleteMaintenanceUseCase,
             deleteInvoiceUseCase = DeleteInvoiceUseCase(invoiceRepository),
-            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter)
+            exportMaintenanceHistoryUseCase = ExportMaintenanceHistoryUseCase(NoOpExporter),
+            errorReporter = FakeErrorReporter()
         )
     }
 

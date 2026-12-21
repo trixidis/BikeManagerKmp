@@ -1,7 +1,7 @@
 package com.bikemanager.data.invoice
 
 import com.bikemanager.domain.common.AppError
-import com.bikemanager.domain.common.ErrorHandler
+import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.invoice.toInvoiceDirName
@@ -34,7 +34,9 @@ import platform.UIKit.popoverPresentationController
  * (Documents is included in the device backup.)
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-class InvoiceRepositoryImpl : InvoiceRepository {
+class InvoiceRepositoryImpl(
+    private val errorHandler: ErrorHandler,
+) : InvoiceRepository {
 
     private val fileManager get() = NSFileManager.defaultManager
 
@@ -120,7 +122,7 @@ class InvoiceRepositoryImpl : InvoiceRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Result.Failure(ErrorHandler.handle(e, operation))
+                Result.Failure(errorHandler.handle(e, operation))
             }
         }
 

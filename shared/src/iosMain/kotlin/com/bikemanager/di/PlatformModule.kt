@@ -20,8 +20,8 @@ import org.koin.dsl.module
 @OptIn(ExperimentalNativeApi::class)
 actual val platformModule: Module = module {
     single { ReminderSettings.forBuild(isDebugBuild = Platform.isDebugBinary) }
-    single<NotificationScheduler> { NotificationSchedulerImpl() }
-    single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl() }
-    single<InvoiceRepository> { InvoiceRepositoryImpl() }
+    single<NotificationScheduler> { NotificationSchedulerImpl(get()) }
+    single<MaintenanceHistoryExporter> { MaintenanceHistoryExporterImpl(get()) }
+    single<InvoiceRepository> { InvoiceRepositoryImpl(get()) }
     single<AppleSignInGateway> { AppleSignInGatewayImpl() }
 }

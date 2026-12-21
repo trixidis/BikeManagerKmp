@@ -10,6 +10,7 @@ import com.bikemanager.domain.usecase.auth.SignOutUseCase
 import com.bikemanager.domain.auth.AppleSignInOutcome
 import com.bikemanager.fake.FakeAppleSignInGateway
 import com.bikemanager.fake.FakeAuthRepository
+import com.bikemanager.fake.FakeErrorReporter
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ class AuthViewModelTest {
         signInWithAppleUseCase = SignInWithAppleUseCase(appleGateway, repository)
         signOutUseCase = SignOutUseCase(repository)
         deleteAccountUseCase = DeleteAccountUseCase(repository, FakeInvoiceRepository(), FakeNotificationScheduler())
-        viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
     }
 
     @AfterTest
@@ -58,7 +59,7 @@ class AuthViewModelTest {
 
     @Test
     fun `initial state is Checking then NotAuthenticated when no user`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             assertEquals(AuthUiState.Checking, awaitItem())
@@ -80,7 +81,7 @@ class AuthViewModelTest {
         )
         repository.setCurrentUser(testUser)
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             assertEquals(AuthUiState.Checking, awaitItem())
@@ -97,7 +98,7 @@ class AuthViewModelTest {
     @Test
     fun `auth state updates when session is restored after a delay without an explicit refresh`() = runTest {
         // Create the ViewModel inside runTest so its init coroutine doesn't run before collection starts
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
 
         viewModel.uiState.test {
             // Given: the ViewModel just started and Firebase hasn't restored any session yet
@@ -127,7 +128,7 @@ class AuthViewModelTest {
 
     @Test
     fun `signInWithGoogle transitions to Loading then Authenticated on success`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -150,7 +151,7 @@ class AuthViewModelTest {
     fun `signInWithGoogle with auth error shows French error message`() = runTest {
         repository.setSignInFails(true, com.bikemanager.domain.common.AppError.AuthError("Auth failed"))
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -174,7 +175,7 @@ class AuthViewModelTest {
     fun `signInWithGoogle with network error shows French error message`() = runTest {
         repository.setSignInFails(true, com.bikemanager.domain.common.AppError.NetworkError("Network failed"))
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -196,7 +197,7 @@ class AuthViewModelTest {
 
     @Test
     fun `signInWithGoogle with blank token shows French validation error`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -217,7 +218,7 @@ class AuthViewModelTest {
             User(uid = "uid", email = null, displayName = null, photoUrl = null)
         )
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -236,7 +237,7 @@ class AuthViewModelTest {
 
     @Test
     fun `clearError resets from Error to NotAuthenticated`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         // Trigger an error
@@ -255,7 +256,7 @@ class AuthViewModelTest {
 
     @Test
     fun `checkAuthState refreshes auth state`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         // Set up a user
@@ -284,7 +285,7 @@ class AuthViewModelTest {
 
     @Test
     fun `signInWithApple transitions to Loading then Authenticated on success`() = runTest {
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.signInWithApple()
@@ -298,7 +299,7 @@ class AuthViewModelTest {
     @Test
     fun `signInWithApple cancelled returns to NotAuthenticated without error`() = runTest {
         appleGateway.result = com.bikemanager.domain.common.Result.Success(AppleSignInOutcome.CANCELLED)
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.events.test {
@@ -315,7 +316,7 @@ class AuthViewModelTest {
         appleGateway.result = com.bikemanager.domain.common.Result.Failure(
             com.bikemanager.domain.common.AppError.AuthError("Auth failed")
         )
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.signInWithApple()
@@ -330,7 +331,7 @@ class AuthViewModelTest {
         val testUser = User(uid = "uid", email = null, displayName = null, photoUrl = null)
         repository.setCurrentUser(testUser)
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
@@ -354,7 +355,7 @@ class AuthViewModelTest {
         repository.setCurrentUser(testUser)
         repository.setDeleteAccountFails(true, com.bikemanager.domain.common.AppError.AuthError("Recent login required"))
 
-        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase)
+        val viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
         advanceUntilIdle()
 
         viewModel.uiState.test {
