@@ -101,6 +101,8 @@ kotlin {
                 implementation(libs.compose.ui.test.junit4)
                 implementation(libs.compose.ui.test.manifest)
                 implementation(libs.junit)
+                // Architecture rules enforced as unit tests (Konsist)
+                implementation(libs.konsist)
             }
         }
         val iosX64Main by getting

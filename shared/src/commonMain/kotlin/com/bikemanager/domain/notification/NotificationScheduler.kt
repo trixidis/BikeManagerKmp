@@ -1,39 +1,20 @@
 package com.bikemanager.domain.notification
 
 import com.bikemanager.domain.common.Result
+import kotlin.time.Duration
 
 /**
- * Interface pour la planification et l'annulation de rappels de maintenance.
+ * Planifie et annule les rappels de maintenance.
+ * Implémentations plateforme dans `com.bikemanager.data.notification`.
  */
 interface NotificationScheduler {
     /**
-     * Planifie un rappel de maintenance.
-     *
-     * @param notificationId Identifiant unique de la notification (utiliser maintenance.id)
-     * @param title Titre de la notification
-     * @param body Corps de la notification
-     * @param delayMillis Délai avant affichage de la notification en millisecondes
-     * @param deepLinkData Données pour le deep linking (bikeId, bikeName, countingMethod, etc.)
-     * @return Result<Unit> - Success si planifié, Error en cas d'échec
+     * Planifie [reminder] dans [delay]. Remplace un rappel déjà planifié pour la même maintenance.
      */
-    suspend fun scheduleReminder(
-        notificationId: String,
-        title: String,
-        body: String,
-        delayMillis: Long,
-        deepLinkData: Map<String, String>
-    ): Result<Unit>
+    suspend fun scheduleReminder(reminder: MaintenanceReminder, delay: Duration): Result<Unit>
 
     /**
-     * Annule un rappel de maintenance planifié.
-     *
-     * @param notificationId Identifiant de la notification à annuler
-     * @return Result<Unit> - Success si annulé, Error en cas d'échec
+     * Annule le rappel planifié pour [maintenanceId], s'il existe.
      */
-    suspend fun cancelReminder(notificationId: String): Result<Unit>
+    suspend fun cancelReminder(maintenanceId: String): Result<Unit>
 }
-
-/**
- * Factory expect/actual pour créer l'instance platform-specific de NotificationScheduler.
- */
-expect fun createNotificationScheduler(): NotificationScheduler
