@@ -118,15 +118,7 @@ fun MaintenancesScreenContent(
     val fabVisible = rememberFabVisibility(currentListState)
 
 
-    // Calculate total km/hours from done maintenances
-    val totalValue = when (val state = uiState) {
-        is MaintenancesUiState.Success -> {
-            state.doneMaintenances
-                .mapNotNull { it.value }
-                .maxOrNull() ?: 0f
-        }
-        else -> 0f
-    }
+    val totalValue = (uiState as? MaintenancesUiState.Success)?.currentUsage ?: 0f
 
     // Tab variant based on current page
     val currentTabVariant = if (pagerState.currentPage == 0) TabVariant.DONE else TabVariant.TODO

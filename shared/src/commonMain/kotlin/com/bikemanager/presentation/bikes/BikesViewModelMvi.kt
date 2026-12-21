@@ -9,7 +9,7 @@ import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.usecase.bike.AddBikeUseCase
 import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
-import com.bikemanager.domain.usecase.bike.GetBikesUseCase
+import com.bikemanager.domain.usecase.bike.GetBikesWithUsageUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
@@ -31,13 +31,13 @@ import kotlinx.coroutines.launch
  *
  * CancellationException handling is guaranteed by base class.
  *
- * @param getBikesUseCase Use case to observe bikes stream
+ * @param getBikesWithUsageUseCase Use case to observe the bikes and their current usage
  * @param addBikeUseCase Use case to add a bike
  * @param updateBikeUseCase Use case to update a bike
  * @param deleteBikeUseCase Use case to delete a bike with cascade
  */
 class BikesViewModelMvi(
-    private val getBikesUseCase: GetBikesUseCase,
+    private val getBikesWithUsageUseCase: GetBikesWithUsageUseCase,
     private val addBikeUseCase: AddBikeUseCase,
     private val updateBikeUseCase: UpdateBikeUseCase,
     private val deleteBikeUseCase: DeleteBikeUseCase,
@@ -188,7 +188,7 @@ class BikesViewModelMvi(
     private fun observeBikes() {
         bikesObserveJob?.cancel()
         bikesObserveJob = viewModelScope.launch {
-            getBikesUseCase()
+            getBikesWithUsageUseCase()
                 .catch { error ->
                     ensureActive()
                     // Only log - don't emit user-facing error.
@@ -200,11 +200,11 @@ class BikesViewModelMvi(
                 .collect { result ->
                     updateState {
                         result.fold(
-                            onSuccess = { bikes ->
+                            onSuccess = { (bikes, totals) ->
                                 if (bikes.isEmpty()) {
                                     BikesUiState.Empty()
                                 } else {
-                                    BikesUiState.Success(bikes)
+                                    BikesUiState.Success(bikes, totals)
                                 }
                             },
                             onFailure = { error ->

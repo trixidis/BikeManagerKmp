@@ -15,6 +15,7 @@ import com.bikemanager.domain.usecase.bike.AddBikeUseCase
 import com.bikemanager.domain.usecase.bike.DeleteBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikeUseCase
 import com.bikemanager.domain.usecase.bike.GetBikesUseCase
+import com.bikemanager.domain.usecase.bike.GetBikesWithUsageUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.data.error.CrashlyticsErrorReporter
 import com.bikemanager.data.error.ErrorHandler
@@ -63,6 +64,7 @@ val sharedModule: Module = module {
     // Bike Use Cases
     factory { GetBikesUseCase(get()) }
     factory { GetBikeUseCase(get()) }
+    factory { GetBikesWithUsageUseCase(get(), get()) }
     factory { AddBikeUseCase(get()) }
     factory { UpdateBikeUseCase(get()) }
     factory { DeleteBikeUseCase(get(), get(), get(), get()) }
