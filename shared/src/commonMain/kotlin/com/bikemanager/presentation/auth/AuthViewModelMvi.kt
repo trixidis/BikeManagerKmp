@@ -1,8 +1,9 @@
 package com.bikemanager.presentation.auth
 
+import com.bikemanager.presentation.error.toUiError
+import com.bikemanager.presentation.error.UiError
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorReporter
-import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.User
@@ -104,8 +105,8 @@ class AuthViewModelMvi(
      */
     fun signInWithGoogle(idToken: String) {
         if (idToken.isBlank()) {
-            updateState { AuthUiState.Error(ErrorMessages.AUTH_INVALID_CREDENTIALS) }
-            emitEvent(AuthEvent.ShowError(ErrorMessages.AUTH_INVALID_CREDENTIALS))
+            updateState { AuthUiState.Error(UiError.INVALID_CREDENTIALS) }
+            emitEvent(AuthEvent.ShowError(UiError.INVALID_CREDENTIALS))
             return
         }
 
@@ -210,11 +211,11 @@ class AuthViewModelMvi(
      *
      * Used for client-side validation errors or external error handling.
      *
-     * @param message The error message to display
+     * @param error The error to display (translated by the UI)
      */
-    fun setError(message: String) {
-        updateState { AuthUiState.Error(message) }
-        emitEvent(AuthEvent.ShowError(message))
+    fun setError(error: UiError) {
+        updateState { AuthUiState.Error(error) }
+        emitEvent(AuthEvent.ShowError(error))
     }
 
     // ========== Error Handling ==========
@@ -232,8 +233,8 @@ class AuthViewModelMvi(
      */
     override fun handleError(error: AppError) {
         Napier.e { "Auth error: ${error.message}" }
-        val errorMessage = ErrorMessages.getMessage(error)
-        updateState { AuthUiState.Error(errorMessage) }
-        emitEvent(AuthEvent.ShowError(errorMessage))
+        val uiError = error.toUiError()
+        updateState { AuthUiState.Error(uiError) }
+        emitEvent(AuthEvent.ShowError(uiError))
     }
 }

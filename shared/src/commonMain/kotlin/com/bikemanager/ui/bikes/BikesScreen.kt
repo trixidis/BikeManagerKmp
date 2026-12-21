@@ -1,5 +1,7 @@
 package com.bikemanager.ui.bikes
 
+import com.bikemanager.ui.error.text
+import com.bikemanager.ui.error.loadText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -100,7 +102,7 @@ fun BikesScreenContent(
                 is BikeEvent.ShowError -> {
                     lastSnackbarType.value = SnackbarType.ERROR
                     snackbarHostState.showSnackbar(
-                        message = event.message,
+                        message = event.error.loadText(),
                         duration = SnackbarDuration.Short
                     )
                 }
@@ -372,7 +374,7 @@ Scaffold(
 
                 is BikesUiState.Error -> {
                     Text(
-                        text = state.message,
+                        text = state.error.text(),
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(16.dp),

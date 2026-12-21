@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.presentation.error.UiError
 import app.cash.turbine.test
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.export.MaintenanceHistoryExporter
@@ -326,7 +327,7 @@ class MaintenancesViewModelTest {
             advanceUntilIdle()
             val errorState = awaitItem()
             assertTrue(errorState is MaintenancesUiState.Error)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (errorState as MaintenancesUiState.Error).message)
+            assertEquals(UiError.DATABASE, (errorState as MaintenancesUiState.Error).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -345,7 +346,7 @@ class MaintenancesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is MaintenanceEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as MaintenanceEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as MaintenanceEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -364,7 +365,7 @@ class MaintenancesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is MaintenanceEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as MaintenanceEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as MaintenanceEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -386,7 +387,7 @@ class MaintenancesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is MaintenanceEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as MaintenanceEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as MaintenanceEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -407,7 +408,7 @@ class MaintenancesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is MaintenanceEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as MaintenanceEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as MaintenanceEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }

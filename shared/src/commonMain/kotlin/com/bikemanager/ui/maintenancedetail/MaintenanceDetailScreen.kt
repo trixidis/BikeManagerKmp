@@ -1,5 +1,6 @@
 package com.bikemanager.ui.maintenancedetail
 
+import com.bikemanager.ui.error.loadText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -126,7 +127,7 @@ fun MaintenanceDetailScreenContent(
             val message = when (event) {
                 MaintenanceDetailEvent.InvoiceSaved -> savedText
                 MaintenanceDetailEvent.InvoiceDeleted -> deletedText
-                is MaintenanceDetailEvent.ShowError -> event.message
+                is MaintenanceDetailEvent.ShowError -> event.error.loadText()
             }
             snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
         }

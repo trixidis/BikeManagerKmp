@@ -1,9 +1,9 @@
 package com.bikemanager.presentation.bikes
 
+import com.bikemanager.presentation.error.toUiError
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorReporter
-import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  *
  * Uses:
  * - StateFlow for persistent UI state (Loading, Empty, Success, Error)
- * - Channel for one-shot events (ShowError, ShowSuccess)
+ * - Channel for one-shot events (ShowError, BikeAdded, BikeDeleted)
  * - Base MviViewModel for infrastructure (execute, emitEvent, observeFlow)
  *
  * CancellationException handling is guaranteed by base class.
@@ -65,7 +65,7 @@ class BikesViewModelMvi(
      *
      * On success:
      * - UI updates automatically via Flow
-     * - Emits ShowSuccess event
+     * - Emits BikeAdded event
      *
      * On failure: Emits ShowError event
      *
@@ -144,7 +144,7 @@ class BikesViewModelMvi(
      * 1. Deletes all maintenances for the bike
      * 2. Deletes the bike itself
      *
-     * On success: Emits ShowSuccess event
+     * On success: Emits BikeDeleted event
      * On failure: Emits ShowError event
      *
      * @param bikeId ID of the bike to delete
@@ -195,7 +195,7 @@ class BikesViewModelMvi(
                                 }
                             },
                             onFailure = { error ->
-                                BikesUiState.Error(ErrorMessages.getMessage(error))
+                                BikesUiState.Error(error.toUiError())
                             }
                         )
                     }
@@ -213,6 +213,6 @@ class BikesViewModelMvi(
      */
     override fun handleError(error: AppError) {
         Napier.e { "Bike error: ${error.message}" }
-        emitEvent(BikeEvent.ShowError(ErrorMessages.getMessage(error)))
+        emitEvent(BikeEvent.ShowError(error.toUiError()))
     }
 }

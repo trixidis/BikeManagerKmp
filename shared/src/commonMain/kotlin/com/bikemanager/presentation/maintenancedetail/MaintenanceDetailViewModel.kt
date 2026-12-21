@@ -1,9 +1,9 @@
 package com.bikemanager.presentation.maintenancedetail
 
+import com.bikemanager.presentation.error.toUiError
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorReporter
-import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
@@ -90,7 +90,7 @@ class MaintenanceDetailViewModel(
 
     override fun handleError(error: AppError) {
         Napier.e { "Maintenance detail error: ${error.message}" }
-        emitEvent(MaintenanceDetailEvent.ShowError(ErrorMessages.getMessage(error)))
+        emitEvent(MaintenanceDetailEvent.ShowError(error.toUiError()))
     }
 
     private fun List<ByteArray>.toInvoiceState(): InvoiceState =

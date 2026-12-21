@@ -9,7 +9,7 @@ This guide describes the error handling pattern used throughout the BikeManager 
 3. [Result Type](#result-type)
 4. [AppError Types](#apperror-types)
 5. [ErrorHandler](#errorhandler)
-6. [ErrorMessages](#errormessages)
+6. [UiError](#uierror)
 7. [Usage Patterns](#usage-patterns)
 8. [Adding New Error Types](#adding-new-error-types)
 9. [Testing](#testing)
@@ -22,7 +22,7 @@ The error handling system is built on four core components:
 - **Result**: A sealed class wrapper that represents success or failure
 - **AppError**: Domain-specific error types
 - **ErrorHandler**: Utility for converting exceptions to AppError
-- **ErrorMessages**: French user-friendly error messages
+- **UiError**: the error to show, without text; the UI translates it (composeResources)
 
 This approach provides:
 - Type-safe error handling without exceptions in business logic
@@ -37,16 +37,16 @@ Error handling flows through the application layers:
 ```
 Repository Layer → Use Case Layer → ViewModel Layer → UI Layer
      ↓                  ↓                 ↓
-Result<T>          Result<T>      ErrorMessages.getMessage()
+Result<T>          Result<T>      error.toUiError()
      ↓                  ↓                 ↓
-AppError          AppError          French String
+AppError          AppError          UiError  →  stringResource()
 ```
 
 Each layer handles errors appropriately:
 - **Repository**: Wraps operations in `Result`, uses `errorHandler.catching()`
 - **Use Case**: Validates inputs, propagates `Result` from repository
-- **ViewModel**: Converts `AppError` to user-friendly messages via `ErrorMessages`
-- **UI**: Displays error messages to users
+- **ViewModel**: Converts `AppError` to a `UiError` (`error.toUiError()`): no text
+- **UI**: Translates the `UiError` (`error.text()` / `error.loadText()`) in the device language
 
 ## Result Type
 
@@ -216,39 +216,21 @@ Error adding bike: NetworkException: Connection timeout
 | `*validation*`, `*invalid*`, `*blank*` | `ValidationError` | `IllegalArgumentException` |
 | Everything else | `UnknownError` | Generic exceptions |
 
-## ErrorMessages
+## UiError
 
-Provides user-friendly French error messages for the UI layer.
-
-### Usage
+`presentation/error/UiError.kt`: the errors the user can see, as an enum. The domain and the ViewModels carry no text.
 
 ```kotlin
-// Convert AppError to French message
-val message = ErrorMessages.getMessage(error)
+// ViewModel
+updateState { BikesUiState.Error(error.toUiError()) }
+emitEvent(BikeEvent.ShowError(error.toUiError()))
 
-// Example outputs:
-// NetworkError → "Erreur de connexion. Veuillez vérifier votre connexion internet et réessayer."
-// AuthError → "Erreur d'authentification. Veuillez vous reconnecter."
-// DatabaseError → "Erreur lors de la sauvegarde. Veuillez réessayer."
-// ValidationError → "Saisie invalide. Veuillez vérifier vos données."
-// ValidationError(field="name") → "Saisie invalide pour le champ : name"
+// UI (ui/error/UiErrorText.kt)
+Text(text = state.error.text())                                   // in a Composable
+snackbarHostState.showSnackbar(event.error.loadText())            // in a LaunchedEffect
 ```
 
-### Available Constants
-
-```kotlin
-ErrorMessages.NETWORK_ERROR
-ErrorMessages.AUTH_ERROR
-ErrorMessages.DATABASE_ERROR
-ErrorMessages.VALIDATION_ERROR
-ErrorMessages.UNKNOWN_ERROR
-
-// Specific messages
-ErrorMessages.AUTH_TOKEN_EXPIRED
-ErrorMessages.NETWORK_TIMEOUT
-ErrorMessages.DATABASE_SAVE_FAILED
-// ... and more
-```
+Texts live in `composeResources/values/strings.xml` (French, default) and `values-en/strings.xml`.
 
 ## Usage Patterns
 
@@ -368,9 +350,7 @@ class BikesViewModel(
                     } else {
                         errorHandler.handle(error, "adding bike")
                     }
-                    _uiState.value = BikesUiState.Error(
-                        ErrorMessages.getMessage(appError)
-                    )
+                    _uiState.value = BikesUiState.Error(appError.toUiError())
                 }
             )
         }
@@ -387,9 +367,7 @@ class BikesViewModel(
                     } else {
                         errorHandler.handle(throwable, "observing bikes")
                     }
-                    _uiState.value = BikesUiState.Error(
-                        ErrorMessages.getMessage(appError)
-                    )
+                    _uiState.value = BikesUiState.Error(appError.toUiError())
                 }
                 .collect { result ->
                     result.fold(
@@ -406,9 +384,7 @@ class BikesViewModel(
                             } else {
                                 errorHandler.handle(error, "loading bikes")
                             }
-                            _uiState.value = BikesUiState.Error(
-                                ErrorMessages.getMessage(appError)
-                            )
+                            _uiState.value = BikesUiState.Error(appError.toUiError())
                         }
                     )
                 }
@@ -420,8 +396,8 @@ class BikesViewModel(
 **Key Points:**
 - Use `result.fold()` to handle success and failure cases
 - Convert non-AppError exceptions using `errorHandler.handle()`
-- Use `ErrorMessages.getMessage()` to get French error messages
-- Update UI state with error messages
+- Use `error.toUiError()`: the ViewModel never builds text
+- Update UI state with the `UiError`
 - Use `.catch {}` for Flow exception handling
 - Log errors with Napier
 
@@ -433,7 +409,7 @@ Error states in UI state sealed classes:
 sealed class BikesUiState {
     object Loading : BikesUiState()
     data class Success(val bikes: List<Bike>) : BikesUiState()
-    data class Error(val message: String) : BikesUiState()  // French message from ErrorMessages
+    data class Error(val error: UiError) : BikesUiState()  // translated by the UI
     data class Empty(val message: String = "Aucun vélo ajouté") : BikesUiState()
 }
 ```
@@ -478,21 +454,21 @@ private fun isPermissionError(throwable: Throwable): Boolean {
 }
 ```
 
-### 3. Add ErrorMessages mapping
+### 3. Add the UiError and its text
 
 ```kotlin
-// In ErrorMessages.kt
-fun getMessage(error: AppError): String {
-    return when (error) {
-        is AppError.PermissionError ->
-            "Permissions insuffisantes. ${error.requiredPermission} requis."
-        // ... existing mappings
-    }
+// presentation/error/UiError.kt
+enum class UiError { /* ... */ PERMISSION }
+fun AppError.toUiError(): UiError = when (this) {
+    is AppError.PermissionError -> UiError.PERMISSION
+    // ... existing mappings
 }
 
-// Add constants
-const val PERMISSION_ERROR = "Permissions insuffisantes."
+// ui/error/UiErrorText.kt
+UiError.PERMISSION -> Res.string.error_permission
 ```
+
+Then add `error_permission` to `values/strings.xml` and `values-en/strings.xml`.
 
 ### 4. Update tests
 
@@ -507,16 +483,11 @@ fun `handle converts permission exception to PermissionError`() {
     assertEquals("CAMERA", (error as AppError.PermissionError).requiredPermission)
 }
 
-// In ErrorMessagesTest.kt (create if needed)
+// In UiErrorTest.kt
 @Test
-fun `getMessage returns French message for PermissionError`() {
-    val error = AppError.PermissionError(
-        errorMessage = "Permission denied",
-        requiredPermission = "CAMERA"
-    )
-    val message = ErrorMessages.getMessage(error)
-
-    assertTrue(message.contains("Permissions insuffisantes"))
+fun `permission error has its own ui error`() {
+    val error = AppError.PermissionError(errorMessage = "Permission denied", requiredPermission = "CAMERA")
+    assertEquals(UiError.PERMISSION, error.toUiError())
 }
 ```
 
@@ -647,9 +618,9 @@ fun `catching returns Failure when operation throws`() = runTest {
    }
    ```
 
-4. **Convert AppError to French messages in ViewModels**
+4. **Convert AppError to a UiError in ViewModels (the UI translates it)**
    ```kotlin
-   _uiState.value = UiState.Error(ErrorMessages.getMessage(appError))
+   _uiState.value = UiState.Error(appError.toUiError())
    ```
 
 5. **Add context to error handling**
@@ -709,16 +680,16 @@ fun `catching returns Failure when operation throws`() = runTest {
    _uiState.value = UiState.Error(exception.message ?: "Error")
 
    // ✅ Good
-   _uiState.value = UiState.Error(ErrorMessages.getMessage(appError))
+   _uiState.value = UiState.Error(appError.toUiError())
    ```
 
-4. **Don't mix English and French error messages**
+4. **Don't write user-facing text outside composeResources**
    ```kotlin
-   // ❌ Bad
-   "Error: User not found"
+   // ❌ Bad (in a ViewModel or the domain)
+   UiState.Error("Utilisateur introuvable.")
 
    // ✅ Good
-   "Utilisateur introuvable."
+   UiState.Error(UiError.USER_NOT_FOUND)   // text in strings.xml
    ```
 
 5. **Don't forget to log errors**
@@ -727,7 +698,7 @@ fun `catching returns Failure when operation throws`() = runTest {
    result.fold(
        onSuccess = { /* ... */ },
        onFailure = { error ->
-           _uiState.value = UiState.Error(ErrorMessages.getMessage(error))
+           _uiState.value = UiState.Error(error.toUiError())
        }
    )
 
@@ -736,7 +707,7 @@ fun `catching returns Failure when operation throws`() = runTest {
        onSuccess = { /* ... */ },
        onFailure = { error ->
            Napier.e(error) { "Error adding bike" }
-           _uiState.value = UiState.Error(ErrorMessages.getMessage(error))
+           _uiState.value = UiState.Error(error.toUiError())
        }
    )
    ```
@@ -772,7 +743,7 @@ getBikesUseCase()
             errorHandler.handle(throwable, "observing bikes")
         }
         _uiState.value = BikesUiState.Error(
-            ErrorMessages.getMessage(appError)
+            appError.toUiError()
         )
     }
     .collect { result ->
@@ -786,7 +757,7 @@ The error handling pattern provides:
 
 1. **Type Safety**: `Result<T>` makes success and failure explicit
 2. **Consistency**: All errors flow through the same pipeline
-3. **Localization**: French error messages via `ErrorMessages`
+3. **Localization**: errors as `UiError`, translated by the UI from composeResources (FR, EN)
 4. **Logging**: Automatic error logging via `ErrorHandler`
 5. **Testability**: Easy to test with fake repositories returning `Result`
 6. **User Experience**: Clear, actionable error messages

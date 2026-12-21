@@ -1,5 +1,7 @@
 package com.bikemanager.presentation.maintenancedetail
 
+import com.bikemanager.presentation.error.UiError
+
 /**
  * State of the maintenance detail screen.
  *
@@ -22,5 +24,5 @@ sealed interface InvoiceState {
 sealed interface MaintenanceDetailEvent {
     data object InvoiceSaved : MaintenanceDetailEvent
     data object InvoiceDeleted : MaintenanceDetailEvent
-    data class ShowError(val message: String) : MaintenanceDetailEvent
+    data class ShowError(val error: UiError) : MaintenanceDetailEvent
 }

@@ -1,5 +1,7 @@
 package com.bikemanager.presentation.bikes
 
+import com.bikemanager.presentation.error.UiError
+
 /**
  * One-shot events sent from ViewModel to UI layer.
  * These are consumed once and don't persist in state.
@@ -15,7 +17,7 @@ sealed interface BikeEvent {
      *
      * @param message The error message to display
      */
-    data class ShowError(val message: String) : BikeEvent
+    data class ShowError(val error: UiError) : BikeEvent
 
     /**
      * A bike was successfully added.
