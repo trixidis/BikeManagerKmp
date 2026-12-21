@@ -95,7 +95,7 @@ import com.bikemanager.ui.theme.AccentTeal
 import com.bikemanager.ui.theme.Dimens
 import com.bikemanager.ui.theme.Gradients
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
@@ -109,7 +109,7 @@ fun MaintenanceDetailScreenContent(
     value: Float,
     date: Long,
     countingMethod: CountingMethod,
-    viewModel: MaintenanceDetailViewModel = koinInject { parametersOf(maintenanceId) }
+    viewModel: MaintenanceDetailViewModel = koinViewModel { parametersOf(maintenanceId) }
 ) {
     val navController = LocalNavController.current
     val uiState by viewModel.uiState.collectAsState()

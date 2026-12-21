@@ -69,13 +69,13 @@ import com.bikemanager.ui.navigation.Route
 import com.bikemanager.ui.theme.AccentOrange
 import com.bikemanager.ui.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BikesScreenContent(
-    viewModel: BikesViewModelMvi = koinInject(),
-    authViewModel: AuthViewModelMvi = koinInject()
+    authViewModel: AuthViewModelMvi,
+    viewModel: BikesViewModelMvi = koinViewModel()
 ) {
     val navController = LocalNavController.current
     val uiState by viewModel.uiState.collectAsState()

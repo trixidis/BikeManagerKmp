@@ -55,6 +55,7 @@ kotlin {
 
                 // Koin Compose Multiplatform
                 implementation(libs.koin.compose.multiplatform)
+                implementation(libs.koin.compose.viewmodel)
 
                 // GitLive Firebase KMP SDK
                 implementation(libs.gitlive.firebase.auth)

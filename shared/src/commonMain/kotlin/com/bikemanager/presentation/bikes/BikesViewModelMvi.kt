@@ -13,7 +13,6 @@ import com.bikemanager.domain.usecase.bike.GetBikesWithUsageUseCase
 import com.bikemanager.domain.usecase.bike.UpdateBikeUseCase
 import com.bikemanager.presentation.base.MviViewModel
 import io.github.aakira.napier.Napier
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -53,22 +52,11 @@ class BikesViewModelMvi(
      */
     val uiState: StateFlow<BikesUiState> = state
 
-    private var bikesObserveJob: Job? = null
-
     init {
         observeBikes()
     }
 
     // ========== Public API - Intent Handlers ==========
-
-    /**
-     * Reload bikes by cancelling the current observation and re-subscribing.
-     * Called when the user re-authenticates (e.g. after sign-out/sign-in or account deletion).
-     */
-    fun reload() {
-        updateState { BikesUiState.Loading }
-        observeBikes()
-    }
 
     /**
      * Add a new bike with the given name.
@@ -186,15 +174,14 @@ class BikesViewModelMvi(
      * - Success → Success/Empty (on updates)
      */
     private fun observeBikes() {
-        bikesObserveJob?.cancel()
-        bikesObserveJob = viewModelScope.launch {
+        viewModelScope.launch {
             getBikesWithUsageUseCase()
                 .catch { error ->
                     ensureActive()
                     // Only log - don't emit user-facing error.
                     // Flow termination is expected during sign-out/account deletion
                     // (Firebase listener gets "Permission denied" when auth is revoked).
-                    // reload() will re-subscribe with valid auth.
+                    // The ViewModel is scoped to the bikes screen: a new one is created after re-authentication.
                     Napier.w(error) { "Bikes observation terminated" }
                 }
                 .collect { result ->

@@ -59,7 +59,7 @@ import com.bikemanager.ui.components.TabVariant
 import com.bikemanager.ui.components.Tabs
 import com.bikemanager.ui.core.rememberFabVisibility
 import kotlinx.coroutines.launch
-import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -69,7 +69,7 @@ fun MaintenancesScreenContent(
     bikeName: String,
     countingMethod: CountingMethod,
     initialTab: Int = 0,
-    viewModel: MaintenancesViewModelMvi = koinInject { parametersOf(bikeId) }
+    viewModel: MaintenancesViewModelMvi = koinViewModel { parametersOf(bikeId) }
 ) {
     val navController = LocalNavController.current
     val uiState by viewModel.uiState.collectAsState()

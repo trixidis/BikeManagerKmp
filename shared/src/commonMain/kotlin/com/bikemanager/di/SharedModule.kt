@@ -41,6 +41,7 @@ import com.bikemanager.presentation.bikes.BikesViewModelMvi
 import com.bikemanager.presentation.maintenancedetail.MaintenanceDetailViewModel
 import com.bikemanager.presentation.maintenances.MaintenancesViewModelMvi
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
@@ -97,9 +98,10 @@ val sharedModule: Module = module {
     factory { ShareInvoiceUseCase(get()) }
 
     // ViewModels (MVI Pattern)
-    single { AuthViewModelMvi(get(), get(), get(), get(), get(), get()) }
-    single { BikesViewModelMvi(get(), get(), get(), get(), get()) }
-    factory { (bikeId: String) ->
+    // Scoped to their ViewModelStoreOwner (screen / navigation entry), never singletons
+    viewModel { AuthViewModelMvi(get(), get(), get(), get(), get(), get()) }
+    viewModel { BikesViewModelMvi(get(), get(), get(), get(), get()) }
+    viewModel { (bikeId: String) ->
         MaintenancesViewModelMvi(
             bikeId = bikeId,
             getMaintenancesUseCase = get(),
@@ -114,7 +116,7 @@ val sharedModule: Module = module {
             errorReporter = get()
         )
     }
-    factory { (maintenanceId: String) ->
+    viewModel { (maintenanceId: String) ->
         MaintenanceDetailViewModel(
             maintenanceId = maintenanceId,
             getInvoicePagesUseCase = get(),

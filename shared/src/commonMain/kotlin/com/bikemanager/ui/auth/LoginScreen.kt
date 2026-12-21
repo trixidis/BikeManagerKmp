@@ -34,12 +34,11 @@ import com.mmk.kmpauth.firebase.google.GoogleButtonUiContainerFirebase
 import com.mmk.kmpauth.uihelper.google.GoogleButtonMode
 import com.mmk.kmpauth.uihelper.google.GoogleSignInButton
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 
 @OptIn(KMPAuthInternalApi::class)
 @Composable
 fun LoginScreenContent(
-    viewModel: AuthViewModelMvi = koinInject(),
+    viewModel: AuthViewModelMvi,
     onSignedIn: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
