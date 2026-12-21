@@ -22,6 +22,7 @@ import com.bikemanager.domain.usecase.maintenance.GetMaintenancesUseCase
 import com.bikemanager.domain.usecase.maintenance.MarkMaintenanceDoneUseCase
 import com.bikemanager.domain.usecase.notification.CancelMaintenanceReminderUseCase
 import com.bikemanager.domain.usecase.notification.ScheduleMaintenanceReminderUseCase
+import com.bikemanager.domain.usecase.notification.ShouldDeliverMaintenanceReminderUseCase
 import com.bikemanager.presentation.auth.AuthViewModelMvi
 import com.bikemanager.presentation.bikes.BikesViewModelMvi
 import com.bikemanager.presentation.maintenancedetail.MaintenanceDetailViewModel
@@ -56,8 +57,9 @@ val sharedModule: Module = module {
     factory { ExportMaintenanceHistoryUseCase(get()) }
 
     // Notification Use Cases
-    factory { ScheduleMaintenanceReminderUseCase(get()) }
+    factory { ScheduleMaintenanceReminderUseCase(get(), get()) }
     factory { CancelMaintenanceReminderUseCase(get()) }
+    factory { ShouldDeliverMaintenanceReminderUseCase(get()) }
 
     // Auth Use Cases
     factory { GetCurrentUserUseCase(get()) }

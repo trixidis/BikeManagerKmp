@@ -1,5 +1,6 @@
-package com.bikemanager.domain.export
+package com.bikemanager.data.export
 
+import com.bikemanager.domain.export.MaintenanceHistoryExporter
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
