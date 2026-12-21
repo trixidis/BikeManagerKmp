@@ -1,15 +1,11 @@
 package com.bikemanager.android
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.os.Build
 import android.os.StrictMode
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.bikemanager.data.local.DatabaseDriverFactory
 import com.bikemanager.di.sharedModule
-import com.bikemanager.domain.notification.NotificationConfig
 import com.mmk.kmpauth.google.GoogleAuthCredentials
 import com.mmk.kmpauth.google.GoogleAuthProvider
 import io.github.aakira.napier.DebugAntilog
@@ -58,26 +54,6 @@ class BikeManagerApp : Application() {
                 androidModule,
                 sharedModule
             )
-        }
-
-        // Créer le canal de notification (Android 8.0+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            createNotificationChannel()
-        }
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                NotificationConfig.NOTIFICATION_CHANNEL_ID,
-                NotificationConfig.NOTIFICATION_CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Rappels pour les maintenances à faire"
-            }
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager?.createNotificationChannel(channel)
-            Napier.d { "Canal de notification créé : ${NotificationConfig.NOTIFICATION_CHANNEL_ID}" }
         }
     }
 }

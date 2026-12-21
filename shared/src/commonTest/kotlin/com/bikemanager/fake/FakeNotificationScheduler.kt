@@ -1,32 +1,26 @@
 package com.bikemanager.fake
 
 import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.notification.MaintenanceReminder
 import com.bikemanager.domain.notification.NotificationScheduler
+import kotlin.time.Duration
 
 class FakeNotificationScheduler : NotificationScheduler {
-    private val scheduledNotifications = mutableMapOf<String, Long>()
+    private val scheduled = mutableMapOf<String, Pair<MaintenanceReminder, Duration>>()
 
-    override suspend fun scheduleReminder(
-        notificationId: String,
-        title: String,
-        body: String,
-        delayMillis: Long,
-        deepLinkData: Map<String, String>
-    ): Result<Unit> {
-        scheduledNotifications[notificationId] = delayMillis
+    override suspend fun scheduleReminder(reminder: MaintenanceReminder, delay: Duration): Result<Unit> {
+        scheduled[reminder.maintenanceId] = reminder to delay
         return Result.Success(Unit)
     }
 
-    override suspend fun cancelReminder(notificationId: String): Result<Unit> {
-        scheduledNotifications.remove(notificationId)
+    override suspend fun cancelReminder(maintenanceId: String): Result<Unit> {
+        scheduled.remove(maintenanceId)
         return Result.Success(Unit)
     }
 
-    fun isScheduled(notificationId: String): Boolean {
-        return scheduledNotifications.containsKey(notificationId)
-    }
+    fun isScheduled(maintenanceId: String): Boolean = maintenanceId in scheduled
 
-    fun getScheduledDelay(notificationId: String): Long? {
-        return scheduledNotifications[notificationId]
-    }
+    fun scheduledReminder(maintenanceId: String): MaintenanceReminder? = scheduled[maintenanceId]?.first
+
+    fun scheduledDelay(maintenanceId: String): Duration? = scheduled[maintenanceId]?.second
 }

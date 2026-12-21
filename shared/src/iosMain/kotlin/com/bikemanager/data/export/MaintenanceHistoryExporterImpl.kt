@@ -1,5 +1,6 @@
-package com.bikemanager.domain.export
+package com.bikemanager.data.export
 
+import com.bikemanager.domain.export.MaintenanceHistoryExporter
 import com.bikemanager.domain.common.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
