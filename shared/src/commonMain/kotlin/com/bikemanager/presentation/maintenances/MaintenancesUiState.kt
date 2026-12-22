@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.presentation.error.UiError
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.domain.model.currentUsage
 
@@ -26,5 +27,5 @@ sealed class MaintenancesUiState {
     /**
      * Error state with error message.
      */
-    data class Error(val message: String) : MaintenancesUiState()
+    data class Error(val error: UiError) : MaintenancesUiState()
 }

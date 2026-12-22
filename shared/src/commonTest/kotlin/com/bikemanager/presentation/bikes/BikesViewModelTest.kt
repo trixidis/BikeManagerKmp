@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.bikes
 
+import com.bikemanager.presentation.error.UiError
 import app.cash.turbine.test
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
@@ -208,7 +209,7 @@ class BikesViewModelTest {
             advanceUntilIdle()
             val errorState = awaitItem()
             assertTrue(errorState is BikesUiState.Error)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (errorState as BikesUiState.Error).message)
+            assertEquals(UiError.DATABASE, (errorState as BikesUiState.Error).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -227,7 +228,7 @@ class BikesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is BikeEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as BikeEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as BikeEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -249,7 +250,7 @@ class BikesViewModelTest {
 
             val event = awaitItem()
             assertTrue(event is BikeEvent.ShowError)
-            assertEquals("Erreur lors de la sauvegarde. Veuillez réessayer.", (event as BikeEvent.ShowError).message)
+            assertEquals(UiError.DATABASE, (event as BikeEvent.ShowError).error)
 
             cancelAndIgnoreRemainingEvents()
         }

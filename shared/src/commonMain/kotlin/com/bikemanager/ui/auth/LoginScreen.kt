@@ -1,5 +1,8 @@
 package com.bikemanager.ui.auth
 
+import io.github.aakira.napier.Napier
+import com.bikemanager.presentation.error.UiError
+import com.bikemanager.ui.error.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -23,8 +26,6 @@ import androidx.compose.ui.unit.dp
 import bikemanager.shared.generated.resources.Res
 import bikemanager.shared.generated.resources.app_name
 import bikemanager.shared.generated.resources.app_subtitle
-import bikemanager.shared.generated.resources.error_google_sign_in
-import bikemanager.shared.generated.resources.error_user_not_found
 import bikemanager.shared.generated.resources.sign_in_with_google
 import com.bikemanager.presentation.auth.AuthUiState
 import com.bikemanager.presentation.auth.AuthViewModelMvi
@@ -91,7 +92,7 @@ fun LoginScreenContent(
 
                 is AuthUiState.Error -> {
                     Text(
-                        text = (uiState as AuthUiState.Error).message,
+                        text = (uiState as AuthUiState.Error).error.text(),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center
@@ -140,10 +141,8 @@ fun LoginScreenContent(
 @Composable
 private fun GoogleSignInButtonContent(
     onSuccess: () -> Unit,
-    onError: (String) -> Unit
+    onError: (UiError) -> Unit
 ) {
-    val errorUserNotFound = stringResource(Res.string.error_user_not_found)
-    val errorGoogleSignIn = stringResource(Res.string.error_google_sign_in)
     val signInText = stringResource(Res.string.sign_in_with_google)
 
     GoogleButtonUiContainerFirebase(
@@ -154,11 +153,12 @@ private fun GoogleSignInButtonContent(
                     if (firebaseUser != null) {
                         onSuccess()
                     } else {
-                        onError(errorUserNotFound)
+                        onError(UiError.USER_NOT_FOUND)
                     }
                 },
                 onFailure = { exception ->
-                    onError(exception.message ?: errorGoogleSignIn)
+                    Napier.w(exception) { "Google sign-in failed" }
+                    onError(UiError.GOOGLE_SIGN_IN)
                 }
             )
         }, linkAccount = false

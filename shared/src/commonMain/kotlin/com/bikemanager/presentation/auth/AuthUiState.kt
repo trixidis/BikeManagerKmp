@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.auth
 
+import com.bikemanager.presentation.error.UiError
 import com.bikemanager.domain.model.User
 
 /**
@@ -29,5 +30,5 @@ sealed class AuthUiState {
     /**
      * An error occurred during authentication.
      */
-    data class Error(val message: String) : AuthUiState()
+    data class Error(val error: UiError) : AuthUiState()
 }

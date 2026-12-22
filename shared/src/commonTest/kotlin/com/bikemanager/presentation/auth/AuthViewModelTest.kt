@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.auth
 
+import com.bikemanager.presentation.error.UiError
 import app.cash.turbine.test
 import com.bikemanager.domain.model.User
 import com.bikemanager.domain.usecase.auth.DeleteAccountUseCase
@@ -48,7 +49,7 @@ class AuthViewModelTest {
         appleGateway = FakeAppleSignInGateway(repository)
         signInWithAppleUseCase = SignInWithAppleUseCase(appleGateway, repository)
         signOutUseCase = SignOutUseCase(repository)
-        deleteAccountUseCase = DeleteAccountUseCase(repository, FakeInvoiceRepository(), FakeNotificationScheduler())
+        deleteAccountUseCase = DeleteAccountUseCase(repository, com.bikemanager.fake.FakeUserDataRepository(), FakeInvoiceRepository(), FakeNotificationScheduler())
         viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
     }
 
@@ -165,7 +166,7 @@ class AuthViewModelTest {
             advanceUntilIdle()
             val state = awaitItem()
             assertTrue(state is AuthUiState.Error)
-            assertEquals("Erreur d'authentification. Veuillez vous reconnecter.", (state as AuthUiState.Error).message)
+            assertEquals(UiError.AUTH, (state as AuthUiState.Error).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -189,7 +190,7 @@ class AuthViewModelTest {
             advanceUntilIdle()
             val state = awaitItem()
             assertTrue(state is AuthUiState.Error)
-            assertEquals("Erreur de connexion. Veuillez vérifier votre connexion internet et réessayer.", (state as AuthUiState.Error).message)
+            assertEquals(UiError.NETWORK, (state as AuthUiState.Error).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -206,7 +207,7 @@ class AuthViewModelTest {
             viewModel.signInWithGoogle("")
             val state = awaitItem()
             assertTrue(state is AuthUiState.Error)
-            assertEquals("Identifiants invalides. Veuillez réessayer.", (state as AuthUiState.Error).message)
+            assertEquals(UiError.INVALID_CREDENTIALS, (state as AuthUiState.Error).error)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -323,7 +324,7 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         val state = assertIs<AuthUiState.Error>(viewModel.uiState.value)
-        assertEquals("Erreur d'authentification. Veuillez vous reconnecter.", state.message)
+        assertEquals(UiError.AUTH, state.error)
     }
 
     @Test

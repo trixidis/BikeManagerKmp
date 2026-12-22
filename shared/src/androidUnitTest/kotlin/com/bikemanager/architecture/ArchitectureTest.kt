@@ -59,6 +59,37 @@ class ArchitectureTest {
     }
 
     @Test
+    fun `data does not open screens`() {
+        production.files
+            .withPackage("$ROOT.data..")
+            .assertFalse(
+                additionalMessage = "La couche data écrit les fichiers et renvoie un résultat ; ouvrir une " +
+                    "feuille de partage ou un écran est une action de la UI (voir ui.share.ShareSheet).",
+            ) { file -> OPENS_SCREEN.containsMatchIn(file.code()) }
+    }
+
+    @Test
+    fun `data repositories get the user from the session, not from AuthRepository`() {
+        production.files
+            .withPackage("$ROOT.data..")
+            .filterNot { it.name == "AuthRepositoryImpl" }
+            .assertFalse(
+                additionalMessage = "Un repository de data lit l'uid via data.session.UserSession, pas via " +
+                    "AuthRepository (port du domain pour les écrans de connexion).",
+            ) { file -> AUTH_REPOSITORY.containsMatchIn(file.code()) }
+    }
+
+    @Test
+    fun `firebase entry points are injected, not read statically`() {
+        production.files
+            .filterNot { it.packagee?.name?.startsWith("$ROOT.di") == true }
+            .assertFalse(
+                additionalMessage = "Firebase.auth / Firebase.database se déclarent une fois dans di (Koin) " +
+                    "et s'injectent dans les constructeurs.",
+            ) { file -> STATIC_FIREBASE_ENTRY.containsMatchIn(file.code()) }
+    }
+
+    @Test
     fun `ui only uses domain models`() {
         production.files
             .withPackage("$ROOT.ui..")
@@ -153,6 +184,15 @@ class ArchitectureTest {
             "app.cash.sqldelight.",
             "org.jetbrains.compose.",
             "org.koin.",
+        )
+
+        val AUTH_REPOSITORY = Regex("""\bAuthRepository\b""")
+
+        val STATIC_FIREBASE_ENTRY = Regex("""\bFirebase\.(auth|database)\b""")
+
+        /** Feuille de partage ou écran ouvert depuis le code (Android chooser, UIKit). */
+        val OPENS_SCREEN = Regex(
+            """\bIntent\.createChooser\b|\bUIActivityViewController\b|\bpresentViewController\b|\btopViewController\b"""
         )
 
         /** `single { FooViewModel(...) }` ou `single<FooViewModel> { ... }`. */

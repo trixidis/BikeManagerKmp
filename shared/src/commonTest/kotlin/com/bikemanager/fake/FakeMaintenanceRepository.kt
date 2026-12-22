@@ -16,10 +16,6 @@ class FakeMaintenanceRepository : MaintenanceRepository {
     private var nextId = 1
     private var shouldFailOnGetByBikeId = false
     private var getByBikeIdError: AppError? = null
-    private var shouldFailOnGetDone = false
-    private var getDoneError: AppError? = null
-    private var shouldFailOnGetTodo = false
-    private var getTodoError: AppError? = null
     private var shouldFailOnAdd = false
     private var addError: AppError? = null
     private var shouldFailOnUpdate = false
@@ -35,26 +31,6 @@ class FakeMaintenanceRepository : MaintenanceRepository {
                 Result.Failure(getByBikeIdError ?: AppError.DatabaseError("Failed to get maintenances"))
             } else {
                 Result.Success(list.filter { it.bikeId == bikeId })
-            }
-        }
-    }
-
-    override fun getDoneMaintenances(bikeId: String): Flow<Result<List<Maintenance>>> {
-        return maintenancesFlow.map { list ->
-            if (shouldFailOnGetDone) {
-                Result.Failure(getDoneError ?: AppError.DatabaseError("Failed to get done maintenances"))
-            } else {
-                Result.Success(list.filter { it.bikeId == bikeId && it.isDone })
-            }
-        }
-    }
-
-    override fun getTodoMaintenances(bikeId: String): Flow<Result<List<Maintenance>>> {
-        return maintenancesFlow.map { list ->
-            if (shouldFailOnGetTodo) {
-                Result.Failure(getTodoError ?: AppError.DatabaseError("Failed to get todo maintenances"))
-            } else {
-                Result.Success(list.filter { it.bikeId == bikeId && !it.isDone })
             }
         }
     }
@@ -123,22 +99,6 @@ class FakeMaintenanceRepository : MaintenanceRepository {
     fun setGetByBikeIdFails(shouldFail: Boolean, error: AppError? = null) {
         shouldFailOnGetByBikeId = shouldFail
         getByBikeIdError = error
-    }
-
-    /**
-     * Helper to make getDoneMaintenances return a failure.
-     */
-    fun setGetDoneFails(shouldFail: Boolean, error: AppError? = null) {
-        shouldFailOnGetDone = shouldFail
-        getDoneError = error
-    }
-
-    /**
-     * Helper to make getTodoMaintenances return a failure.
-     */
-    fun setGetTodoFails(shouldFail: Boolean, error: AppError? = null) {
-        shouldFailOnGetTodo = shouldFail
-        getTodoError = error
     }
 
     /**

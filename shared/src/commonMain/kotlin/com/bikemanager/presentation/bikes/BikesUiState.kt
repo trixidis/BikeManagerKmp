@@ -1,5 +1,6 @@
 package com.bikemanager.presentation.bikes
 
+import com.bikemanager.presentation.error.UiError
 import com.bikemanager.domain.model.Bike
 
 /**
@@ -24,7 +25,7 @@ sealed class BikesUiState {
     /**
      * Error state with error message.
      */
-    data class Error(val message: String) : BikesUiState()
+    data class Error(val error: UiError) : BikesUiState()
 
     /**
      * Empty state when no bikes exist locally.

@@ -1,5 +1,8 @@
 package com.bikemanager.presentation.maintenancedetail
 
+import com.bikemanager.domain.model.ShareableFiles
+import com.bikemanager.presentation.error.UiError
+
 /**
  * State of the maintenance detail screen.
  *
@@ -22,5 +25,7 @@ sealed interface InvoiceState {
 sealed interface MaintenanceDetailEvent {
     data object InvoiceSaved : MaintenanceDetailEvent
     data object InvoiceDeleted : MaintenanceDetailEvent
-    data class ShowError(val message: String) : MaintenanceDetailEvent
+    /** The invoice pages are ready: the UI opens the share sheet with [files], titled [title]. */
+    data class ShareInvoice(val files: ShareableFiles, val title: String) : MaintenanceDetailEvent
+    data class ShowError(val error: UiError) : MaintenanceDetailEvent
 }

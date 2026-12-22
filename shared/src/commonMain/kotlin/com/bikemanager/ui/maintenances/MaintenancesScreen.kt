@@ -1,5 +1,12 @@
 package com.bikemanager.ui.maintenances
 
+import io.github.aakira.napier.Napier
+import com.bikemanager.presentation.error.UiError
+import bikemanager.shared.generated.resources.share_history_title
+import com.bikemanager.ui.share.rememberShareSheet
+import bikemanager.shared.generated.resources.history_export_ready
+import com.bikemanager.ui.error.text
+import com.bikemanager.ui.error.loadText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -134,24 +141,36 @@ fun MaintenancesScreenContent(
     // Extract strings before entering LaunchedEffect
     val maintenanceDeletedText = stringResource(Res.string.maintenance_deleted)
     val undoText = stringResource(Res.string.undo)
+    val historyExportedText = stringResource(Res.string.history_export_ready)
+    val shareHistoryTitle = stringResource(Res.string.share_history_title)
+    val shareSheet = rememberShareSheet()
+
+    // Type of the snackbar being shown, set when it is emitted (not guessed from its text)
+    val lastSnackbarType = remember { mutableStateOf(SnackbarType.INFO) }
 
     // Collect events from ViewModel (MVI pattern)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is MaintenanceEvent.ShowError -> {
+                    lastSnackbarType.value = SnackbarType.ERROR
                     snackbarHostState.showSnackbar(
-                        message = event.message,
+                        message = event.error.loadText(),
                         duration = SnackbarDuration.Short
                     )
                 }
-                is MaintenanceEvent.ShowSuccess -> {
+                is MaintenanceEvent.HistoryExported -> {
+                    val shared = runCatching { shareSheet.share(event.files, shareHistoryTitle) }
+                        .onFailure { Napier.e(it) { "Could not open the share sheet" } }
+                        .isSuccess
+                    lastSnackbarType.value = if (shared) SnackbarType.SUCCESS else SnackbarType.ERROR
                     snackbarHostState.showSnackbar(
-                        message = event.message,
+                        message = if (shared) historyExportedText else UiError.UNKNOWN.loadText(),
                         duration = SnackbarDuration.Short
                     )
                 }
                 is MaintenanceEvent.ShowUndoSnackbar -> {
+                    lastSnackbarType.value = SnackbarType.INFO
                     val result = snackbarHostState.showSnackbar(
                         message = maintenanceDeletedText,
                         actionLabel = undoText,
@@ -203,15 +222,7 @@ fun MaintenancesScreenContent(
         snackbarHost = {
             PremiumSnackbarHost(
                 hostState = snackbarHostState,
-                getSnackbarType = { message ->
-                    when {
-                        message.contains("ajouté", ignoreCase = true) ||
-                        message.contains("modifié", ignoreCase = true) ||
-                        message.contains("validé", ignoreCase = true) -> SnackbarType.SUCCESS
-                        message.contains("erreur", ignoreCase = true) -> SnackbarType.ERROR
-                        else -> SnackbarType.INFO
-                    }
-                }
+                getSnackbarType = { lastSnackbarType.value }
             )
         }
     ) { paddingValues ->
@@ -274,7 +285,7 @@ fun MaintenancesScreenContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = state.message,
+                            text = state.error.text(),
                             color = MaterialTheme.colorScheme.error
                         )
                     }

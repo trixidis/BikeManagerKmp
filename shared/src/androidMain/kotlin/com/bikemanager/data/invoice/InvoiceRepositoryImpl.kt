@@ -1,15 +1,12 @@
 package com.bikemanager.data.invoice
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.core.content.FileProvider
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.invoice.toInvoiceDirName
+import com.bikemanager.domain.model.ShareableFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,35 +54,20 @@ class InvoiceRepositoryImpl(
     override suspend fun deleteAllInvoices(): Result<Unit> =
         io("deleting all invoices") { rootDir.deleteRecursively(); Unit }
 
-    override suspend fun shareInvoice(maintenanceId: String, title: String): Result<Unit> =
-        io("sharing invoice") {
+    override suspend fun prepareInvoiceForSharing(maintenanceId: String, title: String): Result<ShareableFiles> =
+        io("preparing invoice for sharing") {
             val pages = invoiceDir(maintenanceId).pageFiles()
             check(pages.isNotEmpty()) { "No invoice to share" }
 
-            // FileProvider only exposes cacheDir/exports (see androidApp res/xml/file_paths.xml)
+            // Copied under cacheDir/exports, the only folder the app's FileProvider exposes
+            // (androidApp res/xml/file_paths.xml), with a readable name: the share sheet shows it
             val shareDir = File(context.cacheDir, "exports/invoice").apply { deleteRecursively(); mkdirs() }
             val baseName = "facture_${title.toInvoiceDirName()}"
-            val uris: List<Uri> = pages.mapIndexed { index, page ->
+            val copies = pages.mapIndexed { index, page ->
                 val name = if (pages.size == 1) "$baseName.jpg" else "${baseName}_${index + 1}.jpg"
-                val copy = page.copyTo(File(shareDir, name), overwrite = true)
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", copy)
+                page.copyTo(File(shareDir, name), overwrite = true).absolutePath
             }
-
-            val intent = if (uris.size == 1) {
-                Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
-            } else {
-                Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-            }.apply {
-                type = "image/jpeg"
-                clipData = ClipData.newUri(context.contentResolver, title, uris.first()).also { clip ->
-                    uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-                }
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            val chooser = Intent.createChooser(intent, title).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            withContext(Dispatchers.Main) { context.startActivity(chooser) }
+            ShareableFiles(paths = copies, mimeType = "image/jpeg")
         }
 
     private suspend fun <T> io(operation: String, block: suspend () -> T): Result<T> =

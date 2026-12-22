@@ -1,5 +1,7 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.domain.model.ShareableFiles
+import com.bikemanager.presentation.error.UiError
 import com.bikemanager.domain.model.Maintenance
 
 /**
@@ -15,14 +17,12 @@ sealed interface MaintenanceEvent {
      *
      * @param message The error message to display
      */
-    data class ShowError(val message: String) : MaintenanceEvent
+    data class ShowError(val error: UiError) : MaintenanceEvent
 
     /**
-     * Show a success message to the user.
-     *
-     * @param message The success message to display
+     * The maintenance history PDF is ready: the UI opens the share sheet with [files].
      */
-    data class ShowSuccess(val message: String) : MaintenanceEvent
+    data class HistoryExported(val files: ShareableFiles) : MaintenanceEvent
 
     /**
      * Show a snackbar with undo option after maintenance deletion.

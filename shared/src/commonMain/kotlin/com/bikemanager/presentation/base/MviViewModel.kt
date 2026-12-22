@@ -256,7 +256,7 @@ abstract class MviViewModel<State, Event>(
      * ```kotlin
      * override fun handleError(error: AppError) {
      *     Napier.e { "Error: ${error.message}" }
-     *     emitEvent(MyEvent.ShowError(ErrorMessages.getMessage(error)))
+     *     emitEvent(MyEvent.ShowError(error.toUiError()))
      * }
      * ```
      *

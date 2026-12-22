@@ -1,9 +1,10 @@
 package com.bikemanager.presentation.maintenances
 
+import com.bikemanager.domain.model.ShareableFiles
+import com.bikemanager.presentation.error.toUiError
 import androidx.lifecycle.viewModelScope
 import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.ErrorReporter
-import com.bikemanager.domain.common.ErrorMessages
 import com.bikemanager.domain.common.fold
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.Maintenance
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
  *
  * Uses:
  * - StateFlow for persistent UI state (Loading, Success, Error)
- * - Channel for one-shot events (ShowError, ShowSuccess, ShowUndoSnackbar)
+ * - Channel for one-shot events (ShowError, HistoryExported, ShowUndoSnackbar)
  * - Base MviViewModel for infrastructure (execute, emitEvent, observeFlow)
  *
  * CancellationException handling is guaranteed by base class.
@@ -204,10 +205,10 @@ class MaintenancesViewModelMvi(
     }
 
     /**
-     * Export the bike's completed maintenance history as a PDF and open the native share sheet.
+     * Export the bike's completed maintenance history as a PDF, for the UI to share.
      * Intended for resale: only done maintenances are included, most recent first.
      *
-     * On success: Emits ShowSuccess event
+     * On success: Emits HistoryExported with the PDF
      * On failure: Emits ShowError event
      */
     fun exportMaintenanceHistory() {
@@ -216,8 +217,8 @@ class MaintenancesViewModelMvi(
         val bike = _currentBike.value ?: return
 
         execute(
-            onSuccess = {
-                emitEvent(MaintenanceEvent.ShowSuccess("Historique des entretiens prêt à partager"))
+            onSuccess = { files ->
+                emitEvent(MaintenanceEvent.HistoryExported(files as ShareableFiles))
             }
         ) {
             exportMaintenanceHistoryUseCase(
@@ -256,7 +257,7 @@ class MaintenancesViewModelMvi(
                     },
                     onFailure = { error ->
                         // error is AppError (type-safe)
-                        MaintenancesUiState.Error(ErrorMessages.getMessage(error))
+                        MaintenancesUiState.Error(error.toUiError())
                     }
                 )
             }
@@ -297,6 +298,6 @@ class MaintenancesViewModelMvi(
      */
     override fun handleError(error: AppError) {
         Napier.e { "Maintenance error: ${error.message}" }
-        emitEvent(MaintenanceEvent.ShowError(ErrorMessages.getMessage(error)))
+        emitEvent(MaintenanceEvent.ShowError(error.toUiError()))
     }
 }

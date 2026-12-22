@@ -7,6 +7,7 @@ import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.CountingMethod
 import com.bikemanager.domain.model.Maintenance
+import com.bikemanager.domain.model.ShareableFiles
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
@@ -21,34 +22,26 @@ import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.writeToFile
 import platform.UIKit.NSFontAttributeName
 import platform.UIKit.NSForegroundColorAttributeName
-import platform.UIKit.UIActivityViewController
-import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
-import platform.UIKit.UIDevice
 import platform.UIKit.UIFont
 import platform.UIKit.UIGraphicsPDFRenderer
 import platform.UIKit.UIGraphicsPDFRendererContext
-import platform.UIKit.UIUserInterfaceIdiomPad
-import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
 import platform.UIKit.drawAtPoint
-import platform.UIKit.popoverPresentationController
 
 /**
- * Implémentation iOS : génère le PDF avec UIGraphicsPDFRenderer
- * et le partage via UIActivityViewController (share sheet natif).
+ * Implémentation iOS : génère le PDF avec UIGraphicsPDFRenderer dans le dossier temporaire.
  */
 class MaintenanceHistoryExporterImpl(
     private val errorHandler: ErrorHandler,
 ) : MaintenanceHistoryExporter {
 
-    override suspend fun exportAndShare(
+    override suspend fun export(
         bikeName: String,
         countingMethod: CountingMethod,
         maintenances: List<Maintenance>
-    ): Result<Unit> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
+    ): Result<ShareableFiles> = errorHandler.catching("export de l'historique d'entretiens en PDF") {
         val fileURL = generatePdf(bikeName, countingMethod, maintenances)
-        shareFile(fileURL)
+        ShareableFiles(paths = listOf(fileURL.path ?: error("PDF has no path")), mimeType = "application/pdf")
     }
 
     private fun generatePdf(
@@ -147,25 +140,6 @@ class MaintenanceHistoryExporterImpl(
         val filePath = NSTemporaryDirectory() + "entretiens_${bikeName.sanitizeForFileName()}.pdf"
         data.writeToFile(filePath, atomically = true)
         return NSURL.fileURLWithPath(filePath)
-    }
-
-    private fun shareFile(fileURL: NSURL) {
-        val activityController = UIActivityViewController(
-            activityItems = listOf(fileURL),
-            applicationActivities = null
-        )
-
-        val windowScene = UIApplication.sharedApplication.connectedScenes.firstOrNull() as? UIWindowScene
-        val rootViewController = windowScene?.windows?.firstOrNull()?.let { window ->
-            (window as? UIWindow)?.rootViewController
-        }
-
-        if (rootViewController != null) {
-            if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
-                activityController.popoverPresentationController?.sourceView = rootViewController.view
-            }
-            rootViewController.presentViewController(activityController, animated = true, completion = null)
-        }
     }
 
     private fun formatValue(value: Float): String =

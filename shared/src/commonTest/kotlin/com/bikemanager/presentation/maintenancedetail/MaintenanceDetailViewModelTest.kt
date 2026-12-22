@@ -4,7 +4,7 @@ import app.cash.turbine.test
 import com.bikemanager.domain.usecase.invoice.DeleteInvoiceUseCase
 import com.bikemanager.domain.usecase.invoice.GetInvoicePagesUseCase
 import com.bikemanager.domain.usecase.invoice.SaveInvoiceUseCase
-import com.bikemanager.domain.usecase.invoice.ShareInvoiceUseCase
+import com.bikemanager.domain.usecase.invoice.PrepareInvoiceSharingUseCase
 import com.bikemanager.fake.FakeErrorReporter
 import com.bikemanager.fake.FakeInvoiceRepository
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +47,7 @@ class MaintenanceDetailViewModelTest {
         getInvoicePagesUseCase = GetInvoicePagesUseCase(repository),
         saveInvoiceUseCase = SaveInvoiceUseCase(repository),
         deleteInvoiceUseCase = DeleteInvoiceUseCase(repository),
-        shareInvoiceUseCase = ShareInvoiceUseCase(repository),
+        prepareInvoiceSharingUseCase = PrepareInvoiceSharingUseCase(repository),
         errorReporter = FakeErrorReporter()
     )
 
@@ -146,13 +146,30 @@ class MaintenanceDetailViewModelTest {
     }
 
     @Test
-    fun `share forwards the title`() = runTest {
+    fun `share asks the ui to share the prepared files`() = runTest {
         repository.invoices[maintenanceId] = listOf(page1)
         val viewModel = createViewModel()
         advanceUntilIdle()
-        viewModel.shareInvoice("Vidange")
-        advanceUntilIdle()
+        viewModel.events.test {
+            viewModel.shareInvoice("Vidange")
+            advanceUntilIdle()
+            val event = assertIs<MaintenanceDetailEvent.ShareInvoice>(awaitItem())
+            assertEquals("Vidange", event.title)
+            assertEquals("image/jpeg", event.files.mimeType)
+            assertEquals(1, event.files.paths.size)
+        }
         assertEquals(listOf("Vidange"), repository.sharedTitles)
+    }
+
+    @Test
+    fun `share without invoice shows an error`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.events.test {
+            viewModel.shareInvoice("Vidange")
+            advanceUntilIdle()
+            assertIs<MaintenanceDetailEvent.ShowError>(awaitItem())
+        }
     }
 
     @Test

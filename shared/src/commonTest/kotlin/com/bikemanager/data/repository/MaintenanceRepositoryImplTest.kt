@@ -49,39 +49,6 @@ class MaintenanceRepositoryImplTest {
     }
 
     @Test
-    fun `getDoneMaintenances returns only completed maintenances for bikeId`() = runTest {
-        repository.addMaintenance(Maintenance(name = "Done", bikeId = "bike1", isDone = true))
-        repository.addMaintenance(Maintenance(name = "Todo", bikeId = "bike1", isDone = false))
-        repository.addMaintenance(Maintenance(name = "Done Other", bikeId = "bike2", isDone = true))
-
-        repository.getDoneMaintenances("bike1").test {
-            val result = awaitItem()
-            assertTrue(result is Result.Success)
-            val maintenances = result.value
-            assertEquals(1, maintenances.size)
-            assertEquals("Done", maintenances[0].name)
-            assertTrue(maintenances[0].isDone)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `getTodoMaintenances returns only pending maintenances for bikeId`() = runTest {
-        repository.addMaintenance(Maintenance(name = "Done", bikeId = "bike1", isDone = true))
-        repository.addMaintenance(Maintenance(name = "Todo 1", bikeId = "bike1", isDone = false))
-        repository.addMaintenance(Maintenance(name = "Todo 2", bikeId = "bike1", isDone = false))
-
-        repository.getTodoMaintenances("bike1").test {
-            val result = awaitItem()
-            assertTrue(result is Result.Success)
-            val maintenances = result.value
-            assertEquals(2, maintenances.size)
-            assertTrue(maintenances.none { it.isDone })
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun `addMaintenance returns generated id`() = runTest {
         val maintenance = Maintenance(name = "Oil Change", bikeId = "bike1")
 
@@ -157,7 +124,7 @@ class MaintenanceRepositoryImplTest {
         val markResult = repository.markMaintenanceDone(id, "bike1", 15000f, 9876543210L)
         assertTrue(markResult is Result.Success)
 
-        repository.getDoneMaintenances("bike1").test {
+        repository.getMaintenancesByBikeId("bike1").test {
             val result = awaitItem()
             assertTrue(result is Result.Success)
             val maintenances = result.value
@@ -218,40 +185,6 @@ class MaintenanceRepositoryImplTest {
             assertTrue(result2 is Result.Success)
             assertEquals(1, result2.value.size)
 
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `markMaintenanceDone moves maintenance from todo to done`() = runTest {
-        val addResult = repository.addMaintenance(
-            Maintenance(name = "Pending", bikeId = "bike1", isDone = false)
-        )
-        assertTrue(addResult is Result.Success)
-        val id = addResult.value
-
-        // Initially in todo
-        repository.getTodoMaintenances("bike1").test {
-            val result = awaitItem()
-            assertTrue(result is Result.Success)
-            assertEquals(1, result.value.size)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        val markResult = repository.markMaintenanceDone(id, "bike1", 5000f, 1234567890L)
-        assertTrue(markResult is Result.Success)
-
-        // Now in done
-        repository.getTodoMaintenances("bike1").test {
-            val result = awaitItem()
-            assertTrue(result is Result.Success)
-            assertTrue(result.value.isEmpty())
-            cancelAndIgnoreRemainingEvents()
-        }
-        repository.getDoneMaintenances("bike1").test {
-            val result = awaitItem()
-            assertTrue(result is Result.Success)
-            assertEquals(1, result.value.size)
             cancelAndIgnoreRemainingEvents()
         }
     }

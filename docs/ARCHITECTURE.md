@@ -32,6 +32,13 @@ qui tourne avec `./gradlew :shared:testDebugUnitTest`, donc en CI à chaque PR.
 7. **Pas de ViewModel en `single` Koin** : il survivrait à l'écran et à la déconnexion.
 8. **Les `*Impl` vivent dans `data`.**
 9. **Les `*UseCase` vivent dans `domain.usecase`.**
+10. **`data` n'ouvre pas d'écran** : pas de `Intent.createChooser`, `UIActivityViewController`,
+    `presentViewController` ni `topViewController`. Data écrit les fichiers (`ShareableFiles`) ; la UI
+    les partage avec `ui.share.ShareSheet`.
+11. **Les repositories de `data` ne dépendent pas d'`AuthRepository`** : ils lisent l'uid via
+    `data.session.UserSession`. Seul `AuthRepositoryImpl` connaît l'authentification.
+12. **`Firebase.auth` et `Firebase.database` sont injectés** : déclarés une fois dans `di`, jamais lus
+    en statique dans une classe.
 
 Konsist lit les sources : les fichiers `iosMain` sont vérifiés même si le test tourne sur la JVM.
 Les règles 1 à 6 cherchent les références dans **le code**, commentaires exclus, pas seulement
