@@ -5,10 +5,9 @@ import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Bike
 import com.bikemanager.domain.model.CountingMethod
-import com.bikemanager.domain.repository.AuthRepository
+import com.bikemanager.data.session.UserSession
 import com.bikemanager.domain.repository.BikeRepository
-import dev.gitlive.firebase.Firebase
-import dev.gitlive.firebase.database.database
+import dev.gitlive.firebase.database.FirebaseDatabase
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -22,14 +21,13 @@ import kotlinx.coroutines.withTimeout
  * Uses Firebase Realtime Database with offline persistence.
  */
 class BikeRepositoryImpl(
-    private val authRepository: AuthRepository,
+    private val session: UserSession,
+    private val database: FirebaseDatabase,
     private val errorHandler: ErrorHandler,
 ) : BikeRepository {
 
-    private val database = Firebase.database
-
-    private fun bikesRef() = authRepository.getCurrentUser()?.let { user ->
-        database.reference("users").child(user.uid).child("bikes")
+    private fun bikesRef() = session.uidOrNull()?.let { uid ->
+        database.reference("users").child(uid).child("bikes")
     }
 
     /**
@@ -73,7 +71,6 @@ class BikeRepositoryImpl(
             try {
                 val bikes = snapshot.children
                     .mapNotNull { parseBikeSnapshot(it) }
-                    .sortedByDescending { it.name }
                 Result.Success(bikes)
             } catch (e: CancellationException) {
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation

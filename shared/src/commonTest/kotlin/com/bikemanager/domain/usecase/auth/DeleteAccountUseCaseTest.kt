@@ -7,9 +7,11 @@ import com.bikemanager.domain.notification.MaintenanceReminder
 import com.bikemanager.fake.FakeAuthRepository
 import com.bikemanager.fake.FakeInvoiceRepository
 import com.bikemanager.fake.FakeNotificationScheduler
+import com.bikemanager.fake.FakeUserDataRepository
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -17,6 +19,7 @@ import kotlin.time.Duration.Companion.days
 
 class DeleteAccountUseCaseTest {
     private lateinit var authRepository: FakeAuthRepository
+    private lateinit var userDataRepository: FakeUserDataRepository
     private lateinit var invoiceRepository: FakeInvoiceRepository
     private lateinit var scheduler: FakeNotificationScheduler
     private lateinit var useCase: DeleteAccountUseCase
@@ -24,9 +27,10 @@ class DeleteAccountUseCaseTest {
     @BeforeTest
     fun setup() {
         authRepository = FakeAuthRepository()
+        userDataRepository = FakeUserDataRepository()
         invoiceRepository = FakeInvoiceRepository()
         scheduler = FakeNotificationScheduler()
-        useCase = DeleteAccountUseCase(authRepository, invoiceRepository, scheduler)
+        useCase = DeleteAccountUseCase(authRepository, userDataRepository, invoiceRepository, scheduler)
     }
 
     @Test
@@ -39,6 +43,7 @@ class DeleteAccountUseCaseTest {
         val result = useCase()
 
         assertTrue(result is Result.Success)
+        assertEquals(1, userDataRepository.deleteCount)
         assertNull(authRepository.getCurrentUser())
         assertTrue(invoiceRepository.invoices.isEmpty())
         assertFalse(scheduler.isScheduled("m1"))
@@ -52,6 +57,17 @@ class DeleteAccountUseCaseTest {
 
         assertTrue(result is Result.Failure)
         assertTrue(invoiceRepository.invoices.containsKey("m1"))
+    }
+
+    @Test
+    fun `keeps the account when its data cannot be deleted`() = runTest {
+        authRepository.setCurrentUser(User("uid", "a@b.c", null, null))
+        userDataRepository.shouldFail = true
+
+        val result = useCase()
+
+        assertTrue(result is Result.Failure)
+        assertTrue(authRepository.getCurrentUser() != null)
     }
 
     @Test

@@ -319,7 +319,7 @@ class MaintenancesViewModelTest {
 
     @Test
     fun `observeMaintenances with database error shows French error message`() = runTest {
-        maintenanceRepository.setGetDoneFails(true, com.bikemanager.domain.common.AppError.DatabaseError("Database failed"))
+        maintenanceRepository.setGetByBikeIdFails(true, com.bikemanager.domain.common.AppError.DatabaseError("Database failed"))
 
         val viewModel = createViewModel()
 

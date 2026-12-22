@@ -49,7 +49,7 @@ class AuthViewModelTest {
         appleGateway = FakeAppleSignInGateway(repository)
         signInWithAppleUseCase = SignInWithAppleUseCase(appleGateway, repository)
         signOutUseCase = SignOutUseCase(repository)
-        deleteAccountUseCase = DeleteAccountUseCase(repository, FakeInvoiceRepository(), FakeNotificationScheduler())
+        deleteAccountUseCase = DeleteAccountUseCase(repository, com.bikemanager.fake.FakeUserDataRepository(), FakeInvoiceRepository(), FakeNotificationScheduler())
         viewModel = AuthViewModelMvi(getCurrentUserUseCase, signInUseCase, signInWithAppleUseCase, signOutUseCase, deleteAccountUseCase, FakeErrorReporter())
     }
 

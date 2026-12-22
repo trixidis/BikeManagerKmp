@@ -4,10 +4,9 @@ import com.bikemanager.domain.common.AppError
 import com.bikemanager.data.error.ErrorHandler
 import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.model.Maintenance
-import com.bikemanager.domain.repository.AuthRepository
+import com.bikemanager.data.session.UserSession
 import com.bikemanager.domain.repository.MaintenanceRepository
-import dev.gitlive.firebase.Firebase
-import dev.gitlive.firebase.database.database
+import dev.gitlive.firebase.database.FirebaseDatabase
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -20,15 +19,14 @@ import kotlinx.coroutines.withTimeout
  * Uses Firebase Realtime Database with offline persistence.
  */
 class MaintenanceRepositoryImpl(
-    private val authRepository: AuthRepository,
+    private val session: UserSession,
+    private val database: FirebaseDatabase,
     private val errorHandler: ErrorHandler,
 ) : MaintenanceRepository {
 
-    private val database = Firebase.database
-
-    private fun maintenancesRef(bikeId: String) = authRepository.getCurrentUser()?.let { user ->
+    private fun maintenancesRef(bikeId: String) = session.uidOrNull()?.let { uid ->
         database.reference("users")
-            .child(user.uid)
+            .child(uid)
             .child("bikes")
             .child(bikeId)
             .child("maintenances")
@@ -82,65 +80,12 @@ class MaintenanceRepositoryImpl(
             try {
                 val maintenances = snapshot.children
                     .mapNotNull { parseMaintenanceSnapshot(it, bikeId) }
-                    .sortedByDescending { it.value }
                 Result.Success(maintenances)
             } catch (e: CancellationException) {
                 // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
                 throw e
             } catch (e: Throwable) {
                 Result.Failure(errorHandler.handle(e, "loading maintenances"))
-            }
-        }
-    }
-
-    override fun getDoneMaintenances(bikeId: String): Flow<Result<List<Maintenance>>> {
-        val ref = maintenancesRef(bikeId)
-        if (ref == null) {
-            return flow {
-                emit(Result.Failure(
-                    AppError.AuthError("User not authenticated")
-                ))
-            }
-        }
-
-        return ref.valueEvents.map { snapshot ->
-            try {
-                val maintenances = snapshot.children
-                    .mapNotNull { parseMaintenanceSnapshot(it, bikeId) }
-                    .filter { it.isDone }
-                    .sortedByDescending { it.value }
-                Result.Success(maintenances)
-            } catch (e: CancellationException) {
-                // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
-                throw e
-            } catch (e: Throwable) {
-                Result.Failure(errorHandler.handle(e, "loading done maintenances"))
-            }
-        }
-    }
-
-    override fun getTodoMaintenances(bikeId: String): Flow<Result<List<Maintenance>>> {
-        val ref = maintenancesRef(bikeId)
-        if (ref == null) {
-            return flow {
-                emit(Result.Failure(
-                    AppError.AuthError("User not authenticated")
-                ))
-            }
-        }
-
-        return ref.valueEvents.map { snapshot ->
-            try {
-                val maintenances = snapshot.children
-                    .mapNotNull { parseMaintenanceSnapshot(it, bikeId) }
-                    .filter { !it.isDone }
-                    .sortedByDescending { it.id }
-                Result.Success(maintenances)
-            } catch (e: CancellationException) {
-                // CRITICAL: Re-throw CancellationException to allow proper coroutine cancellation
-                throw e
-            } catch (e: Throwable) {
-                Result.Failure(errorHandler.handle(e, "loading todo maintenances"))
             }
         }
     }

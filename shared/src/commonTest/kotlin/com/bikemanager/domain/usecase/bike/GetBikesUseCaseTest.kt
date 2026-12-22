@@ -89,4 +89,14 @@ class GetBikesUseCaseTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `bikes come by name, descending`() = runTest {
+        repository.setBikes(listOf(Bike(id = "1", name = "Africa Twin"), Bike(id = "2", name = "MT-07"), Bike(id = "3", name = "KTM")))
+
+        useCase().test {
+            assertEquals(listOf("MT-07", "KTM", "Africa Twin"), (awaitItem() as Result.Success).value.map { it.name })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

@@ -45,13 +45,6 @@ class FakeAuthRepository : AuthRepository {
         return Result.Success(Unit)
     }
 
-    override suspend fun deleteUserData(uid: String): Result<Unit> {
-        if (shouldFailOnDeleteAccount) {
-            return Result.Failure(deleteAccountError ?: AppError.DatabaseError("Delete user data failed"))
-        }
-        return Result.Success(Unit)
-    }
-
     override suspend fun deleteAccount(): Result<Unit> {
         if (shouldFailOnDeleteAccount) {
             return Result.Failure(deleteAccountError ?: AppError.AuthError("Delete account failed"))

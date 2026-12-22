@@ -10,19 +10,9 @@ import kotlinx.coroutines.flow.Flow
  */
 interface MaintenanceRepository {
     /**
-     * Gets all maintenances for a bike as a Flow (real-time updates).
+     * Gets all maintenances for a bike, done and to do, in no particular order, as a Flow (real-time updates).
      */
     fun getMaintenancesByBikeId(bikeId: String): Flow<Result<List<Maintenance>>>
-
-    /**
-     * Gets completed maintenances for a bike as a Flow.
-     */
-    fun getDoneMaintenances(bikeId: String): Flow<Result<List<Maintenance>>>
-
-    /**
-     * Gets pending maintenances for a bike as a Flow.
-     */
-    fun getTodoMaintenances(bikeId: String): Flow<Result<List<Maintenance>>>
 
     /**
      * Adds a new maintenance and returns its Firebase key.

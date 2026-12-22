@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface BikeRepository {
     /**
-     * Gets all bikes as a Flow (real-time updates).
+     * Gets all bikes, in no particular order, as a Flow (real-time updates).
      */
     fun getAllBikes(): Flow<Result<List<Bike>>>
 

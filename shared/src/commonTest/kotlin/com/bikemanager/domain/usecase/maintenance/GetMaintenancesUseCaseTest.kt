@@ -127,4 +127,33 @@ class GetMaintenancesUseCaseTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `done maintenances come highest reading first, todo ones most recent first`() = runTest {
+        repository.setMaintenances(
+            listOf(
+                Maintenance(id = "-Na", name = "Vidange", value = 5_000f, isDone = true, bikeId = "b"),
+                Maintenance(id = "-Nb", name = "Pneus", bikeId = "b"),
+                Maintenance(id = "-Nc", name = "Chaîne", value = 12_000f, isDone = true, bikeId = "b"),
+                Maintenance(id = "-Nd", name = "Plaquettes", bikeId = "b"),
+            )
+        )
+
+        useCase("b").test {
+            val (done, todo) = (awaitItem() as Result.Success).value
+            assertEquals(listOf("Chaîne", "Vidange"), done.map { it.name })
+            assertEquals(listOf("Plaquettes", "Pneus"), todo.map { it.name })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `propagates the failure to read the maintenances`() = runTest {
+        repository.setGetByBikeIdFails(true)
+
+        useCase("b").test {
+            assertTrue(awaitItem() is Result.Failure)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

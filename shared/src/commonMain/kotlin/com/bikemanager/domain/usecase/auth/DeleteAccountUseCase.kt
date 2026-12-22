@@ -5,6 +5,7 @@ import com.bikemanager.domain.common.Result
 import com.bikemanager.domain.invoice.InvoiceRepository
 import com.bikemanager.domain.notification.NotificationScheduler
 import com.bikemanager.domain.repository.AuthRepository
+import com.bikemanager.domain.repository.UserDataRepository
 import io.github.aakira.napier.Napier
 
 /**
@@ -17,14 +18,16 @@ import io.github.aakira.napier.Napier
  */
 class DeleteAccountUseCase(
     private val authRepository: AuthRepository,
+    private val userDataRepository: UserDataRepository,
     private val invoiceRepository: InvoiceRepository,
     private val notificationScheduler: NotificationScheduler,
 ) {
     suspend operator fun invoke(): Result<Unit> {
-        val user = authRepository.getCurrentUser()
-            ?: return Result.Failure(AppError.AuthError("User not authenticated"))
+        if (authRepository.getCurrentUser() == null) {
+            return Result.Failure(AppError.AuthError("User not authenticated"))
+        }
 
-        val deleteDataResult = authRepository.deleteUserData(user.uid)
+        val deleteDataResult = userDataRepository.deleteAllUserData()
         if (deleteDataResult is Result.Failure) return deleteDataResult
 
         val deleteAccountResult = authRepository.deleteAccount()

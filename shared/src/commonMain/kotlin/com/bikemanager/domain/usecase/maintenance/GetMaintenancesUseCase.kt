@@ -1,45 +1,25 @@
 package com.bikemanager.domain.usecase.maintenance
 
-import com.bikemanager.domain.common.AppError
 import com.bikemanager.domain.common.Result
+import com.bikemanager.domain.common.map
 import com.bikemanager.domain.model.Maintenance
 import com.bikemanager.domain.repository.MaintenanceRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /**
- * Use case for getting maintenances for a bike.
- *
- * Follows Single Responsibility Principle: orchestrates fetching both done and todo maintenances,
- * combining them into a single result for the ViewModel.
+ * Maintenances of a bike, split into done and to do, in display order:
+ * - done: highest reading first (the most recent service on top);
+ * - to do: most recently added first (ids are the database's chronological keys).
  */
 class GetMaintenancesUseCase(private val repository: MaintenanceRepository) {
 
-    /**
-     * Gets both done and todo maintenances for a bike.
-     *
-     * Combines two repository streams into a single stream, returning both lists together.
-     * If either stream fails, the failure is propagated.
-     *
-     * @param bikeId The ID of the bike
-     * @return A Flow emitting a Result of Pair of (doneMaintenances, todoMaintenances)
-     */
-    operator fun invoke(bikeId: String): Flow<Result<Pair<List<Maintenance>, List<Maintenance>>>> {
-        return combine(
-            repository.getDoneMaintenances(bikeId),
-            repository.getTodoMaintenances(bikeId)
-        ) { doneResult, todoResult ->
-            when {
-                doneResult is Result.Failure -> doneResult
-                todoResult is Result.Failure -> todoResult
-                doneResult is Result.Success && todoResult is Result.Success -> {
-                    Result.Success(Pair(doneResult.value, todoResult.value))
-                }
-                // This should never happen, but handle it safely with proper error type
-                else -> Result.Failure(
-                    AppError.UnknownError("Unexpected result state in GetMaintenancesUseCase")
-                )
+    /** @return a Flow of (doneMaintenances, todoMaintenances) */
+    operator fun invoke(bikeId: String): Flow<Result<Pair<List<Maintenance>, List<Maintenance>>>> =
+        repository.getMaintenancesByBikeId(bikeId).map { result ->
+            result.map { maintenances ->
+                val (done, todo) = maintenances.partition { it.isDone }
+                done.sortedByDescending { it.value } to todo.sortedByDescending { it.id }
             }
         }
-    }
 }

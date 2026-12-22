@@ -3,6 +3,15 @@ package com.bikemanager.di
 import com.bikemanager.data.repository.AuthRepositoryImpl
 import com.bikemanager.data.repository.BikeRepositoryImpl
 import com.bikemanager.data.repository.MaintenanceRepositoryImpl
+import com.bikemanager.data.repository.UserDataRepositoryImpl
+import com.bikemanager.data.error.ErrorReporterUserTracker
+import com.bikemanager.data.session.FirebaseUserSession
+import com.bikemanager.data.session.UserSession
+import com.bikemanager.domain.repository.UserDataRepository
+import dev.gitlive.firebase.Firebase
+import dev.gitlive.firebase.auth.FirebaseAuth
+import dev.gitlive.firebase.auth.auth
+import dev.gitlive.firebase.database.database
 import com.bikemanager.domain.repository.AuthRepository
 import com.bikemanager.domain.repository.BikeRepository
 import com.bikemanager.domain.repository.MaintenanceRepository
@@ -52,14 +61,22 @@ import org.koin.dsl.module
 val sharedModule: Module = module {
     includes(platformModule)
 
-    // Repositories (Firebase with offline persistence)
     // Error handling and reporting (Crashlytics)
     single<ErrorReporter> { CrashlyticsErrorReporter() }
     single { ErrorHandler(get()) }
+    // createdAtStart: follows the signed-in user from launch (restored session included)
+    single(createdAtStart = true) { ErrorReporterUserTracker(get<FirebaseAuth>(), get()) }
 
+    // Firebase SDK entry points, injected instead of read statically by each repository
+    single { Firebase.auth }
+    single { Firebase.database }
+    single<UserSession> { FirebaseUserSession(get()) }
+
+    // Repositories (Firebase with offline persistence)
     single<AuthRepository> { AuthRepositoryImpl(get(), get()) }
-    single<BikeRepository> { BikeRepositoryImpl(get(), get()) }
-    single<MaintenanceRepository> { MaintenanceRepositoryImpl(get(), get()) }
+    single<BikeRepository> { BikeRepositoryImpl(get(), get(), get()) }
+    single<MaintenanceRepository> { MaintenanceRepositoryImpl(get(), get(), get()) }
+    single<UserDataRepository> { UserDataRepositoryImpl(get(), get(), get()) }
     single<Clock> { SystemClock }
 
     // Bike Use Cases
@@ -89,7 +106,7 @@ val sharedModule: Module = module {
     factory { SignInUseCase(get()) }
     factory { SignInWithAppleUseCase(get(), get()) }
     factory { SignOutUseCase(get()) }
-    factory { DeleteAccountUseCase(get(), get(), get()) }
+    factory { DeleteAccountUseCase(get(), get(), get(), get()) }
 
     // Invoice Use Cases
     factory { GetInvoicePagesUseCase(get()) }
